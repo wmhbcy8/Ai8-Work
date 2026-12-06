@@ -16,8 +16,23 @@
 # 数据
 ~/Ai8Work-backup-<时间戳>/aionui-backend.db
 # 二进制（安装包内）
-/Applications/Ai8Work.app/Contents/Resources/bundled-aioncore/darwin-arm64/aioncore.bak-0.1.71
+~/Ai8Work-kernel-backups/aioncore.bak-<时间戳>
 ```
+
+### ⚠️ 换内核后必须重签名（2026-12-06 踩过的坑）
+直接替换 `Ai8Work.app` 内的 `aioncore` 会让外层 app 封条失效，macOS 以
+`Code Signature Invalid` 直接 SIGKILL 掉内核进程，表现就是「重启后一直报错、早上又能打开」。
+
+以后统一用脚本完成「替换 + ad-hoc 重签 + 校验」：
+```bash
+scripts/ai8/install-aioncore-macos.sh          # 默认 /Applications/Ai8Work.app
+```
+诊断命令：
+```bash
+codesign -v /Applications/Ai8Work.app            # 封条是否有效
+ls -lt ~/Library/Logs/DiagnosticReports/aioncore-*.ips | head   # 内核崩溃记录
+```
+
 Windows 构建机执行 `npm run prepare-aioncore` 即可取到 win-x64 的 v0.2.2。
 
 ### 登录
