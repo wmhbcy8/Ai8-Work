@@ -88,8 +88,16 @@ function textOf(msg) {
 }
 
 const TOOLS = [
-  { name: 'wechat_status', description: '微信（iLink Bot）渠道状态：插件是否 running/connected、已授权用户数、待授权请求数', inputSchema: { type: 'object', properties: {} } },
-  { name: 'wechat_pairings', description: '列出待批准的微信 pairing 请求（每个请求带 code）', inputSchema: { type: 'object', properties: {} } },
+  {
+    name: 'wechat_status',
+    description: '微信（iLink Bot）渠道状态：插件是否 running/connected、已授权用户数、待授权请求数',
+    inputSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: 'wechat_pairings',
+    description: '列出待批准的微信 pairing 请求（每个请求带 code）',
+    inputSchema: { type: 'object', properties: {} },
+  },
   {
     name: 'wechat_approve',
     description: '批准一个微信 pairing 请求，该用户之后可以收到 AI 回复',
@@ -120,7 +128,13 @@ async function call(name, args) {
     const pairings = await core('GET', '/api/channel/pairings');
     const wx = ((plugins && plugins.data) || []).find((p) => p.plugin_id === 'weixin') || null;
     return {
-      weixin: wx && { enabled: wx.enabled, status: wx.status, connected: wx.connected, has_token: wx.has_token, active_users: wx.active_users },
+      weixin: wx && {
+        enabled: wx.enabled,
+        status: wx.status,
+        connected: wx.connected,
+        has_token: wx.has_token,
+        active_users: wx.active_users,
+      },
       users: ((users && users.data) || []).length,
       pending: ((pairings && pairings.data) || []).length,
     };
@@ -154,7 +168,13 @@ async function call(name, args) {
     const out = [];
     for (const c of wx.slice(0, limit)) {
       const latest = await core('GET', `/api/conversations/${c.id}/messages/latest?type=text`);
-      out.push({ id: c.id, name: c.name, source: c.source, updated_at: c.updated_at, last: textOf(latest && latest.data).slice(0, 200) });
+      out.push({
+        id: c.id,
+        name: c.name,
+        source: c.source,
+        updated_at: c.updated_at,
+        last: textOf(latest && latest.data).slice(0, 200),
+      });
     }
     return out;
   }
@@ -216,7 +236,9 @@ async function handle(msg) {
       return send({
         jsonrpc: '2.0',
         id,
-        result: { content: [{ type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result, null, 2) }] },
+        result: {
+          content: [{ type: 'text', text: typeof result === 'string' ? result : JSON.stringify(result, null, 2) }],
+        },
       });
     }
     send({ jsonrpc: '2.0', id, error: { code: -32601, message: 'method not found: ' + method } });

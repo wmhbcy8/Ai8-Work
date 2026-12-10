@@ -31,8 +31,24 @@ const STATE_PATH = path.join(LOG_DIR, 'wechat-ops-state.json');
 const LOG_PATH = path.join(LOG_DIR, 'wechat.log');
 
 const DEFAULT_KEYWORDS = [
-  '人工', '客服', '转接', '投诉', '退款', '退货', '换货', '差评', '维权', '举报',
-  '发票', '对公', '经理', '老板', '售后', '赔偿', '起诉', '律师',
+  '人工',
+  '客服',
+  '转接',
+  '投诉',
+  '退款',
+  '退货',
+  '换货',
+  '差评',
+  '维权',
+  '举报',
+  '发票',
+  '对公',
+  '经理',
+  '老板',
+  '售后',
+  '赔偿',
+  '起诉',
+  '律师',
 ];
 
 function loadConfig() {
@@ -40,10 +56,7 @@ function loadConfig() {
   try {
     cfg = JSON.parse(fs.readFileSync(CONFIG_PATH, 'utf8'));
   } catch (e) {}
-  return Object.assign(
-    { autoApprove: true, intervalMs: 8000, notify: true, escalateKeywords: DEFAULT_KEYWORDS },
-    cfg
-  );
+  return Object.assign({ autoApprove: true, intervalMs: 8000, notify: true, escalateKeywords: DEFAULT_KEYWORDS }, cfg);
 }
 
 function loadState() {
@@ -123,7 +136,11 @@ function req(port, method, p, body) {
 
 // ---------- 通知 ----------
 function notify(title, message, sound) {
-  const safe = (s) => String(s || '').replace(/["\\]/g, '').replace(/\n/g, ' ').slice(0, 200);
+  const safe = (s) =>
+    String(s || '')
+      .replace(/["\\]/g, '')
+      .replace(/\n/g, ' ')
+      .slice(0, 200);
   const script = `display notification "${safe(message)}" with title "${safe(title)}"${
     sound ? ` sound name "${sound}"` : ''
   }`;
@@ -259,8 +276,12 @@ async function main() {
   }
 
   let stopping = false;
-  process.on('SIGINT', () => { stopping = true; });
-  process.on('SIGTERM', () => { stopping = true; });
+  process.on('SIGINT', () => {
+    stopping = true;
+  });
+  process.on('SIGTERM', () => {
+    stopping = true;
+  });
   log({ kind: 'start', port });
   while (!stopping) {
     try {

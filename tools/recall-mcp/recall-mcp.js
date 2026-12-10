@@ -46,7 +46,11 @@ async function api(getPath) {
   const res = await fetch(`http://127.0.0.1:${port}${getPath}`);
   const text = await res.text();
   let json;
-  try { json = JSON.parse(text); } catch (e) { return { ok: false, raw: text.slice(0, 500) }; }
+  try {
+    json = JSON.parse(text);
+  } catch (e) {
+    return { ok: false, raw: text.slice(0, 500) };
+  }
   return json;
 }
 
@@ -66,7 +70,11 @@ function vaultRoot() {
 function walk(dir, acc, depth) {
   if (depth > 6 || acc.length > 5000) return acc;
   let entries = [];
-  try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return acc; }
+  try {
+    entries = fs.readdirSync(dir, { withFileTypes: true });
+  } catch (e) {
+    return acc;
+  }
   for (const e of entries) {
     if (e.name.startsWith('.')) continue;
     const p = path.join(dir, e.name);
@@ -176,7 +184,11 @@ async function runTool(name, args) {
     let items = (r && r.data && r.data.items) || [];
     if (args.query) {
       const q = String(args.query).toLowerCase();
-      items = items.filter((c) => String(c.name || '').toLowerCase().includes(q));
+      items = items.filter((c) =>
+        String(c.name || '')
+          .toLowerCase()
+          .includes(q)
+      );
     }
     return {
       ok: true,
@@ -219,7 +231,11 @@ async function runTool(name, args) {
     const needle = q.toLowerCase();
     for (const f of files) {
       let text = '';
-      try { text = fs.readFileSync(f, 'utf8'); } catch (e) { continue; }
+      try {
+        text = fs.readFileSync(f, 'utf8');
+      } catch (e) {
+        continue;
+      }
       const idx = text.toLowerCase().indexOf(needle);
       if (idx < 0) continue;
       hits.push({
@@ -254,7 +270,11 @@ process.stdin.on('data', (chunk) => {
     buf = buf.slice(idx + 1);
     if (!line) continue;
     let msg;
-    try { msg = JSON.parse(line); } catch (e) { continue; }
+    try {
+      msg = JSON.parse(line);
+    } catch (e) {
+      continue;
+    }
     handle(msg);
   }
 });
@@ -268,7 +288,8 @@ async function handle(msg) {
   try {
     if (method === 'initialize') {
       return send({
-        jsonrpc: '2.0', id,
+        jsonrpc: '2.0',
+        id,
         result: {
           protocolVersion: '2024-11-05',
           capabilities: { tools: {} },
