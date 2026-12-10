@@ -5,6 +5,7 @@
  */
 
 import { AuthType } from '@/common/types/provider/authType';
+import { maskApiKey } from '@/common/utils/protocolDetector';
 
 /**
  * Multi-API Key Manager with Time-based Blacklisting
@@ -137,14 +138,19 @@ export class ApiKeyManager {
   }
 
   /**
-   * Get current key status for debugging
+   * Get current key status for debugging。
+   *
+   * 密钥做掩码处理：这个返回值会被序列化进日志、Sentry 上报和 IPC 载荷，
+   * 之前明文返回等于把已配置的全部凭据一次性泄露。
+   * Keys are masked here: the value is routinely serialized into logs, Sentry
+   * reports and IPC payloads, so plaintext keys leaked every credential at once.
    */
   getStatus(): {
     authType: AuthType;
     envKey: string;
     current: number;
     total: number;
-    keys: string[];
+    maskedKeys: string[];
     blacklisted: number[];
   } {
     const now = Date.now();
@@ -161,7 +167,7 @@ export class ApiKeyManager {
       envKey: this.envKey,
       current: this.currentIndex + 1,
       total: this.keys.length,
-      keys: this.keys,
+      maskedKeys: this.keys.map(maskApiKey),
       blacklisted,
     };
   }

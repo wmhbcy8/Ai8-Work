@@ -98,6 +98,12 @@ const ensureCliSafeSymlink = (targetPath: string, symlinkName: string): string =
 export const getDataPath = (): string => {
   const rootPath = getElectronPathOrFallback('userData');
   const dataPath = path.join(rootPath, 'aionui');
+  // Codex 会按字面路径校验可写根目录，符号链接根会被拒绝。
+  // 打包版因此把真实的 Application Support 路径传给后端；dev 仍保留 CLI 安全的符号链接隔离。
+  // Codex validates writable roots lexically and rejects a symlinked root.
+  if (getPlatformServices().paths.isPackaged()) {
+    return dataPath;
+  }
   return ensureCliSafeSymlink(dataPath, getEnvAwareName('.aionui'));
 };
 

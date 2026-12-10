@@ -1,5 +1,13 @@
 import { useRef, useState } from 'react';
 
+// Touch-first devices (phones, tablets) have no practical Shift+Enter on the
+// on-screen keyboard, so Enter must insert a newline there; the send button sends.
+// Viewport width is deliberately not used: narrow desktop windows keep Enter-to-send.
+const isTouchPrimaryInput = (): boolean =>
+  typeof window !== 'undefined' &&
+  typeof window.matchMedia === 'function' &&
+  window.matchMedia('(hover: none) and (pointer: coarse)').matches;
+
 /**
  * 共享的输入法合成事件处理hook
  * 消除SendBox组件和GUID页面中的IME处理重复代码
@@ -21,9 +29,14 @@ export const useCompositionInput = () => {
 
   const createKeyDownHandler = (onEnterPress: () => void, onKeyDownIntercept?: (e: React.KeyboardEvent) => boolean) => {
     return (e: React.KeyboardEvent) => {
-      if (isComposing.current) return;
+      // Safari 可能在确认 IME 候选词的 keydown 之前就派发 compositionend，
+      // 因此此处的 ref 可能已经是 false。需要同时检查原生事件。
+      // Safari can dispatch compositionend before the keydown that confirms
+      // the IME candidate, so the ref may already be false at this point.
+      if (isComposing.current || e.nativeEvent.isComposing || e.nativeEvent.keyCode === 229) return;
       if (onKeyDownIntercept?.(e)) return;
       if (e.key === 'Enter' && !e.shiftKey) {
+        if (isTouchPrimaryInput()) return;
         e.preventDefault();
         onEnterPress();
       }
