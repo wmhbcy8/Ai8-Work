@@ -230,8 +230,15 @@ function extractArchive(archivePath, outputDir, platform) {
   ensureDirectory(outputDir);
   if (platform === 'win32' || archivePath.endsWith('.zip')) {
     if (platform === 'win32') {
-      const ps = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${outputDir.replace(/'/g, "''")}' -Force`;
-      execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps]);
+      // Windows 上用 bsdtar（Windows 10+ 自带 tar.exe）解 zip。
+      // 不用 Expand-Archive：Windows PowerShell 5.1 在 -Force 时会踩
+      // “Cannot find an overload for ExtractToDirectory and the argument count: 3” 的经典 bug。
+      try {
+        execFileSync('tar', ['-xf', archivePath, '-C', outputDir]);
+      } catch {
+        const ps = `Expand-Archive -LiteralPath '${archivePath.replace(/'/g, "''")}' -DestinationPath '${outputDir.replace(/'/g, "''")}' -Force`;
+        execFileSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', ps]);
+      }
     } else {
       execFileSync('unzip', ['-o', archivePath, '-d', outputDir]);
     }
