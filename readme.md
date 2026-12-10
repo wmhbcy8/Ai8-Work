@@ -33,8 +33,12 @@
 
 ## 🔄 近期更新 / _What's New_
 
-> 最新版本：**v2.1.76**（2026-09-09）
+> 最新版本：**v2.1.77**（2026-12-10）
 
+- 🚀 **内核升级 aioncore v0.2.2（v2.1.77）** — 数据库自动迁移，新增渠道/配对（pairing）与用户管理接口，微信 iLink 渠道可直接接入
+- 🛡️ **API Key 不再外泄（v2.1.77）** — 密钥在进入日志与诊断前统一脱敏
+- ⌨️ **中文输入法不再误发送（v2.1.77）** — 候选词选择时按回车不再把半截话发出去
+- 🧩 **上游 P1/P2 修复（v2.1.77）** — Markdown `<kbd>`、代码块/表格复制回退、ACP 调色板、Codex 路径、触屏回车
 - 🛰️ **反馈与崩溃上报接入（v2.1.76）** — 「反馈问题」与崩溃报告现已接入开发者的错误追踪后台（Sentry），你反馈的问题能被开发者看到并修复
 - 📦 **仓库瘦身（v2.1.76）** — 清理 11 个超大演示 GIF（约 357 MB），克隆与更新更轻快
 - 📝 **知识笔记（全新，v2.1.74）** — 左侧导航新增「知识笔记」工作区：把任意本地文件夹变成你的**第二大脑**
@@ -262,14 +266,14 @@ _不用再在「云端笔记」和「你的数据」之间做选择。知识笔�
 
 从 **[GitHub Releases](https://github.com/wmhbcy8/Ai8-Work/releases/latest)** 下载对应平台安装包，安装即用：
 
-| 平台                 | 安装包（v2.1.76）                                                                                                              |
+| 平台                 | 安装包（v2.1.77）                                                                                                              |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| **Windows** x64      | [Ai8Work-2.1.76-win-x64.exe](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.76/Ai8Work-2.1.76-win-x64.exe)         |
-| **Windows** arm64    | [Ai8Work-2.1.76-win-arm64.exe](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.76/Ai8Work-2.1.76-win-arm64.exe)     |
-| **macOS** Apple 芯片 | [Ai8Work-2.1.76-mac-arm64.dmg](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.76/Ai8Work-2.1.76-mac-arm64.dmg)     |
-| **macOS** Intel      | [Ai8Work-2.1.76-mac-x64.dmg](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.76/Ai8Work-2.1.76-mac-x64.dmg)         |
-| **Linux** amd64      | [Ai8Work-2.1.76-linux-amd64.deb](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.76/Ai8Work-2.1.76-linux-amd64.deb) |
-| **Linux** arm64      | [Ai8Work-2.1.76-linux-arm64.deb](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.76/Ai8Work-2.1.76-linux-arm64.deb) |
+| **Windows** x64      | [Ai8Work-2.1.77-win-x64.exe](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.77/Ai8Work-2.1.77-win-x64.exe)         |
+| **Windows** arm64    | [Ai8Work-2.1.77-win-arm64.exe](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.77/Ai8Work-2.1.77-win-arm64.exe)     |
+| **macOS** Apple 芯片 | [Ai8Work-2.1.77-mac-arm64.dmg](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.77/Ai8Work-2.1.77-mac-arm64.dmg)     |
+| **macOS** Intel      | [Ai8Work-2.1.77-mac-x64.dmg](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.77/Ai8Work-2.1.77-mac-x64.dmg)         |
+| **Linux** amd64      | [Ai8Work-2.1.77-linux-amd64.deb](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.77/Ai8Work-2.1.77-linux-amd64.deb) |
+| **Linux** arm64      | [Ai8Work-2.1.77-linux-arm64.deb](https://github.com/wmhbcy8/Ai8-Work/releases/download/v2.1.77/Ai8Work-2.1.77-linux-arm64.deb) |
 | **安卓 / 手机**      | 无需安装原生包：浏览器直接访问 **WebUI（PWA）** 即可使用，或自行部署 WebUI 服务后随处访问                                      |
 
 ### 2. 配置模型（一次配置，全局可用）

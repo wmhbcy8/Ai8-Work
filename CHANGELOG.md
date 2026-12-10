@@ -1,5 +1,28 @@
 # Changelog
 
+## Ai8 Work v2.1.77 — aioncore v0.2.2 kernel upgrade & upstream P0/P1/P2 fixes
+
+- **Kernel upgraded to aioncore v0.2.2** — pinned in `package.json`
+  (`aioncoreVersion`); includes the v0.2.2 DB migrations and the new
+  channel/plugin, pairing and `channel/users` APIs. Existing local
+  databases upgrade in place.
+- **API key no longer leaks into logs / error payloads** — `ApiKeyManager`
+  masks secrets before they reach diagnostics.
+- **IME (Chinese/Japanese/Korean input) no longer sends mid-composition** —
+  Enter during candidate selection is handled by the composition layer, and
+  the Enter-to-send path is unified for touch/keyboard.
+- **Markdown / preview fixes** — inline `<kbd>`, table & code-block copy
+  fallback when the Clipboard API is unavailable, shadow-view scheduling,
+  ACP palette, Codex binary path resolution.
+- **Ops tooling vendored** — `tools/recall-mcp` (memory recall MCP),
+  `tools/wechat-ops` (WeChat iLink channel daemon: pairing auto-approve,
+  message notifications, human-handoff keywords), `tools/xianyu-desk-ops`
+  (Xianyu desk bridge daemon, link-catalog editor launcher, CSV template),
+  plus `scripts/ai8/install-aioncore-macos.sh`.
+- **Docs** — `docs/ai8/assistant-integration.md` now covers the Xianyu
+  desk DOM contract, link-catalog quote gate (stale/manual price windows)
+  and the WeChat channel API.
+
 ## Ai8 Work v2.1.76 — Sentry feedback & crash reporting
 
 - **Feedback now reaches the developer** — the in-app "Report issue" /
