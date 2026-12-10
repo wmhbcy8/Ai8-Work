@@ -78,7 +78,9 @@ jobs:
   pack-web-cli:
     name: Pack Web CLI
     uses: ./.github/workflows/pack-web-cli.yml
-    needs: code-quality
+    # 串行化：arm64 macOS 托管 runner 每个仓库只有 1 个并发名额，队列超过 ~15 分钟会被取消。
+    # 先让桌面构建（含 macos-arm64）跑完，再跑打包，保证同一时刻只有 1 个 arm64 任务在排队。
+    needs: [code-quality, build-pipeline]
     # 与桌面构建同频触发：正式 tag 或手动触发（排除 -dev- tag）
     if: vars.PUBLISH_RELEASE == 'true' && needs.code-quality.result == 'success' && ((startsWith(github.ref, 'refs/tags/') && !contains(github.ref, '-dev-')) || github.event_name == 'workflow_dispatch')
     with:
