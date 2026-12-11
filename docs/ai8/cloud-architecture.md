@@ -367,6 +367,19 @@ UI：未登录显示人形图标 + "登录"，已登录显示头像 + 名字（�
 | aioncore | `GET /api/sync/state`、`POST /api/sync/import|export`（分页、幂等）、WS 进度事件 |
 | 迁移工具 | `aioncore server --import <sqlite> --conversations <dir>`，含路径重写与 memory 重键 |
 
+### 13.7 过渡方案：换机迁移 CLI（S5a，已完成）
+
+服务端 sync API 没做之前，用 `scripts/ai8/workspace-bundle.mjs` 先把痛点堵上：
+导出快照 JSON → 拷到新机 → 预演合并计划 → 合并进库。
+
+- 完整手册：[`workspace-bundle.md`](./workspace-bundle.md)
+- 决策逻辑与界面共用：`packages/desktop/src/common/workspaceBundle/mergePlanCore.mjs`
+- 自测：`bash scripts/ai8/test-workspace-bundle.sh`（62 项断言）
+
+它**不是**同步引擎，S6 才是；但它的合并引擎（三态判定 + 幂等追加）就是 S5b 的核心，
+S5b 只是把「文件搬运」换成「HTTP 分页搬运」，并要求 aioncore 提供
+`GET /api/sync/state`、`POST /api/sync/import|export`。
+
 ---
 
 ## 13.5 实现进度（随代码更新）

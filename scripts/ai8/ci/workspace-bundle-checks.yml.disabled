@@ -1,0 +1,57 @@
+name: workspace-bundle-checks
+
+# 换机迁移工具（S5a）的合并逻辑自测。
+#
+# 为什么值得单独一个 job：合并逻辑决定「会不会弄丢用户的历史」，
+# 一旦回归就是数据损失，靠人工点界面是发现不了的。
+# 这个测试用 sqlite3 造两张同构小表，在临时目录里跑完整往返，不依赖真实数据。
+#
+# ⚠️ 文件名带 .disabled，GitHub 不会执行。启用方式：
+#     git mv scripts/ai8/ci/workspace-bundle-checks.yml.disabled \
+#            .github/workflows/workspace-bundle-checks.yml
+#     git commit -m "ci: enable workspace bundle checks" && git push
+#
+# 推送 token 需具备 `workflow` scope，否则 GitHub 会拒绝该文件：
+#   gh auth refresh -s workflow   （或重新生成 PAT 并勾选 workflow）
+
+on:
+  push:
+    branches: [master, develop]
+    paths:
+      - 'scripts/ai8/**'
+      - 'packages/desktop/src/common/workspaceBundle/**'
+      - '.github/workflows/workspace-bundle-checks.yml'
+  pull_request:
+    paths:
+      - 'scripts/ai8/**'
+      - 'packages/desktop/src/common/workspaceBundle/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workspace-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    name: 快照合并自测（62 项断言）
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shell 语法
+        run: bash -n scripts/ai8/test-workspace-bundle.sh
+
+      - name: 确保 sqlite3 可用
+        run: sqlite3 --version
+
+      - name: 快照导出 / 合并 / 幂等 / 坏文件 / 驱动兜底
+        run: bash scripts/ai8/test-workspace-bundle.sh
+
+      - name: mergePlan 单测（决策逻辑）
+        run: |
+          npm ci
+          npx vitest run packages/desktop/src/common/workspaceBundle/mergePlan.test.ts
