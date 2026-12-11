@@ -13,6 +13,7 @@ import { initNotificationBridge } from './notificationBridge';
 import { initWebuiBridge } from './webuiBridge';
 import { initThemeBridge } from './themeBridge';
 import { initKnowledgeBaseBridge } from './knowledgeBaseBridge';
+import { initRemoteServerBridge } from './remoteServerBridge';
 
 export type BridgeDependencies = Record<string, never>;
 
@@ -26,6 +27,7 @@ export function initAllBridges(_deps: BridgeDependencies = {}): void {
   initWebuiBridge();
   initThemeBridge();
   initKnowledgeBaseBridge();
+  initRemoteServerBridge();
 }
 
 export {
@@ -33,6 +35,7 @@ export {
   initDialogBridge,
   initKnowledgeBaseBridge,
   initNotificationBridge,
+  initRemoteServerBridge,
   initSystemSettingsBridge,
   initThemeBridge,
   initUpdateBridge,

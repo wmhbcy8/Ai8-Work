@@ -28,6 +28,7 @@ import { assertStartupArchitectureCompatible } from './process/startup/architect
 import { classifyBackendStartupFailure } from './process/startup/backendStartupFailure';
 import { installQuitCleanup } from './process/startup/quitCleanup';
 import { shouldRegisterBackendStartup } from './process/startup/singleInstanceGating';
+import { closeAllRemoteServerWindows } from './process/services/remoteServerWindow';
 import { ProcessConfig } from './process/utils/initStorage';
 import type { BackendStartupFailureInfo } from './common/types/platform/electron';
 import { registerWindowMaximizeListeners } from '@process/bridge';
@@ -1127,6 +1128,11 @@ app.on('window-all-closed', () => {
   if (!isWebUIMode && process.platform !== 'darwin') {
     app.quit();
   }
+});
+
+// 退出前关闭所有远程服务器窗口，避免残留的独立 session 阻塞退出
+app.on('before-quit', () => {
+  closeAllRemoteServerWindows();
 });
 
 app.on('activate', () => {

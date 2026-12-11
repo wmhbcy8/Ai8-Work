@@ -21,6 +21,8 @@ import TeamSiderSection from './TeamSiderSection';
 import siderStyles from './Sider.module.css';
 import { getActiveProfile, subscribeProfiles } from '@renderer/services/serverProfileStore';
 import { primaryServerUrl, type ServerProfile } from '@/common/types/serverProfile';
+import { ipcBridge } from '@/common';
+import { Message } from '@arco-design/web-react';
 
 const WorkspaceGroupedHistory = React.lazy(() => import('@renderer/pages/conversation/GroupedHistory'));
 const SettingsSider = React.lazy(() => import('@renderer/pages/settings/components/SettingsSider'));
@@ -89,10 +91,28 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
   const handleAccountClick = () => {
     cleanupSiderTooltips();
     blurActiveElement();
+
     if (!isDesktopShell && !authenticated) {
       window.location.href = '/login';
       return;
     }
+
+    // 桌面端已配置服务器：直接打开该服务器的远程工作区窗口
+    const serverUrl = activeServer ? primaryServerUrl(activeServer) : null;
+    if (isDesktopShell && activeServer && serverUrl) {
+      void ipcBridge.remoteServer.open
+        .invoke({ profileId: activeServer.id, name: activeServer.name, url: serverUrl })
+        .then((result) => {
+          if (result?.ok) return;
+          Message.error(t('settings.server.openFailed', { defaultValue: 'Failed to open server' }));
+          void Promise.resolve(navigate('/settings/server')).catch((): void => {});
+        })
+        .catch(() => {
+          void Promise.resolve(navigate('/settings/server')).catch((): void => {});
+        });
+      return;
+    }
+
     Promise.resolve(navigate('/settings/server')).catch((error) => {
       console.error('Navigation failed:', error);
     });

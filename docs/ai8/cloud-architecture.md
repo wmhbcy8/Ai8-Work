@@ -376,7 +376,8 @@ UI：未登录显示人形图标 + "登录"，已登录显示头像 + 名字（�
 | S1 | 自托管部署包（install.sh / systemd / nginx / Docker / 备份 / 自检） | ✅ 完成 | `deploy/selfhost/` |
 | S2 | 客户端「服务器档案」：多服务器登记、双地址、探活、自动择路 | ✅ 完成 | 设置 → 服务器 |
 | S3 | 侧栏账号/登录入口（未配置时显示「登录 / 同步」） | ✅ 完成 | 侧栏底部，设置按钮旁 |
-| S4 | 桌面端连远端服务器（baseURL 切换 + 令牌 + 离线队列） | ⏳ 待做 | — |
+| S4 | 桌面端连接远端服务器（远程工作区窗口 + 独立 session） | ✅ 完成 | 侧栏账号入口 / 设置 → 服务器 |
+| S4b | renderer 直连远端（同源反代 + 令牌，单窗口内混合本地与远程） | ⏳ 待做 | — |
 | S5 | 首登三态合并向导（§13.3） | ⏳ 待做 | — |
 | S6 | 同步引擎（消息增量 / 配置 LWW / 附件内容寻址） | ⏳ 待做 | — |
 | S7 | 记忆服务（分层 + 闸门 + 检索 MCP） | ⏳ 待做 | — |
@@ -412,9 +413,42 @@ UI：未登录显示人形图标 + "登录"，已登录显示头像 + 名字（�
 | 桌面端 | 显示「登录 / 同步」，点击进 设置 → 服务器 | 显示服务器名 + 地址 + 连接状态点 |
 
 状态点：绿 = 最近一次连接成功，橙 = 尚未连通。
+桌面端已配置服务器时，点击账号入口 = 直接打开该服务器的远程工作区窗口（见 S4）。
 
-> 桌面端「连远端服务器」的完整链路（baseURL 切换、cookie/令牌、离线队列）属于 S4。
-> 当前入口到达的是服务器档案管理页，不改变现有本地模式。
+### S4 远程工作区窗口
+
+代码位置：
+
+| 文件 | 职责 |
+|---|---|
+| `packages/desktop/src/process/services/remoteServerWindow.ts` | 创建/复用/关闭远程窗口，独立 session，导航与弹窗白名单 |
+| `packages/desktop/src/process/bridge/remoteServerBridge.ts` | IPC：`remote-server.open / close / list` |
+| `common/adapter/ipcBridge.ts` | `remoteServer` 通道定义 |
+| `pages/settings/ServerSettings.tsx` | 行操作「打开工作区」 |
+| `Sider/index.tsx` | 点击账号入口直接打开 |
+| `src/index.ts` | `before-quit` 关闭全部远程窗口 |
+
+**为什么是「独立窗口加载服务器自身的 WebUI」，而不是把 desktop renderer 指到远端？**
+
+1. **鉴权是 cookie 会话**。renderer 跨源请求远端属于第三方 cookie，现代浏览器含 Electron 一律拦截；
+   而 aioncore 也不发 CORS 头，`credentials: 'include'` 必然失败。
+2. **即使做本地反代**（把远端映射到 `127.0.0.1`，复用 `web-host/static-server` 的做法），
+   还要处理 TLS、WebSocket 升级、`Set-Cookie` 的 `Domain`/`Secure` 改写，维护成本高且脆弱。
+3. **服务器本来就会托管完整 Web UI**（`web-host`）。直接加载它：登录页、会话列表、
+   WebSocket、token 刷新全部原生工作，**零协议改造**，也不碰任何上游业务代码。
+
+代价与边界（写清楚，不藏）：
+
+- 远程窗口里的 agent 在**服务器上**执行，碰不到本机文件与本机 MCP（闲鱼/微信等）。
+  这正是「云端大脑 + 本地手脚」的分工：本地窗口跑本地能力，远程窗口跑共享数据。
+- 每个档案使用独立 session（`persist:ai8-server-<profileId>`），
+  不同服务器的登录态互不干扰，卸载档案后也不会串号。
+- 导航被限制在该服务器源内，外链一律交给系统浏览器；
+  只允许 `http/https`，`javascript:`/`data:`/`file:` 在规范化阶段就被拒绝。
+
+**S4b（未做）**：若将来要让「单窗口内同时显示本地会话与远程会话」，
+需要 aioncore 支持 CORS + Bearer token（而非仅 cookie），或主进程内置同源反代。
+那是真正的协议改动，必须与上游协同，不宜作为增量分支强推。
 
 ---
 

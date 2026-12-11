@@ -14,6 +14,7 @@ import {
   type ProbeResult,
   type ServerProfile,
 } from '@/common/types/serverProfile';
+import { ipcBridge } from '@/common';
 import {
   getActiveProfile,
   loadProfiles,
@@ -26,7 +27,7 @@ import {
 } from '@/renderer/services/serverProfileStore';
 import AionModal from '@/renderer/components/base/AionModal';
 import { Button, Empty, Input, Message, Popconfirm, Tag, Tooltip } from '@arco-design/web-react';
-import { CheckOne, Copy, Delete, Earth, Link, Plus, Signal } from '@icon-park/react';
+import { Browser, CheckOne, Copy, Delete, Earth, Link, Plus, Signal } from '@icon-park/react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import SettingsPageWrapper from './components/SettingsPageWrapper';
@@ -140,6 +141,36 @@ const ServerSettings: React.FC = () => {
     window.open(url, '_blank', 'noopener,noreferrer');
   }, []);
 
+  /**
+   * 在桌面端打开「远程工作区」窗口。
+   * 窗口直接加载服务器自身的 WebUI，登录态与实时更新由服务器负责；
+   * Web 端（无 electronAPI）退化为新标签页打开。
+   */
+  const handleOpenWorkspace = useCallback(
+    async (profile: ServerProfile) => {
+      const url = primaryServerUrl(profile);
+      if (!url) {
+        Message.error(t('settings.server.errors.url.empty'));
+        return;
+      }
+      const bridge = ipcBridge.remoteServer;
+      if (!window.electronAPI || !bridge?.open) {
+        window.open(url, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const result = await bridge.open.invoke({ profileId: profile.id, name: profile.name, url });
+      if (!result?.ok) {
+        const code = result?.error ?? 'unavailable';
+        Message.error(t(`settings.server.openErrors.${code}`, { defaultValue: t('settings.server.openFailed') }));
+        return;
+      }
+      // 能打开就认为连通，顺带刷新最近连接时间
+      markConnected(profile, url);
+      setProfiles(loadProfiles());
+    },
+    [t]
+  );
+
   const renderStatus = (profile: ServerProfile) => {
     const state = probe[profile.id] ?? { status: 'idle' as const };
     if (state.status === 'idle') {
@@ -251,6 +282,15 @@ const ServerSettings: React.FC = () => {
                     </div>
 
                     <div className='flex items-center gap-4px shrink-0'>
+                      <Tooltip content={t('settings.server.openWorkspace')}>
+                        <Button
+                          type='text'
+                          size='small'
+                          data-testid={`open-workspace-${profile.id}`}
+                          icon={<Browser theme='outline' size='16' />}
+                          onClick={() => void handleOpenWorkspace(profile)}
+                        />
+                      </Tooltip>
                       <Tooltip content={t('settings.server.probe')}>
                         <Button
                           type='text'

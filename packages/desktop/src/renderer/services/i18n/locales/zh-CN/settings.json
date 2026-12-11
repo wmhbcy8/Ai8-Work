@@ -1479,6 +1479,13 @@
       "externalHint": "出门在外时使用；建议配置 HTTPS。可留空。"
     },
     "loginEntry": "登录 / 同步",
-    "notConfigured": "未连接服务器"
+    "notConfigured": "未连接服务器",
+    "openWorkspace": "打开工作区",
+    "openFailed": "打开失败",
+    "openErrors": {
+      "invalid-url": "服务器地址无效",
+      "unsupported-protocol": "仅支持 http / https 地址",
+      "unavailable": "无法打开远程窗口"
+    }
   }
 }

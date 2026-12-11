@@ -1717,6 +1717,35 @@ export const webui = {
 };
 
 // ---------------------------------------------------------------------------
+// Remote server — 自托管（BYO Server）远程工作区
+//
+// 与 WebUI 是相反的方向：WebUI 把本机后端暴露给浏览器；这里是把远端服务器
+// 作为独立窗口打开。登录态、WebSocket、会话刷新全部由服务器自身的 WebUI 处理，
+// 因此不需要任何跨域 / CORS / 令牌改造。
+// ---------------------------------------------------------------------------
+
+export interface IRemoteServerOpenParams {
+  /** 服务器档案 id，用于复用窗口与隔离 session */
+  profileId: string;
+  /** 展示名称，用作窗口标题 */
+  name: string;
+  /** 规范化后的服务器地址（仅 http/https） */
+  url: string;
+}
+
+export interface IRemoteServerOpenResult {
+  ok: boolean;
+  /** 失败原因 code，由渲染层翻译 */
+  error?: 'invalid-url' | 'unsupported-protocol' | 'unavailable';
+}
+
+export const remoteServer = {
+  open: bridge.buildProvider<IRemoteServerOpenResult, IRemoteServerOpenParams>('remote-server.open'),
+  close: bridge.buildProvider<void, { profileId: string }>('remote-server.close'),
+  list: bridge.buildProvider<Array<{ profileId: string; url: string }>, void>('remote-server.list'),
+};
+
+// ---------------------------------------------------------------------------
 // Cron — routed to /api/cron/*
 // ---------------------------------------------------------------------------
 

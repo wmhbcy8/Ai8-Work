@@ -48,6 +48,13 @@ describe('normalizeServerUrl', () => {
     expect(normalizeServerUrl('javascript:alert(1)')).toBeNull();
   });
 
+  it('危险协议不会被补成 http 后蒙混过关', () => {
+    // 远程窗口会把用户输入直接 loadURL，这类输入必须被挡住
+    expect(normalizeServerUrl('javascript://x')).toBeNull();
+    expect(normalizeServerUrl('data:text/html,<script>1</script>')).toBeNull();
+    expect(normalizeServerUrl('file:///Applications/Calculator.app')).toBeNull();
+  });
+
   it('拒绝空值与超长值', () => {
     expect(normalizeServerUrl('')).toBeNull();
     expect(normalizeServerUrl('   ')).toBeNull();

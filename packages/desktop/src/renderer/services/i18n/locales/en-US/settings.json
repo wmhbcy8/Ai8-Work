@@ -1478,6 +1478,13 @@
       "externalHint": "Used when away from home; HTTPS recommended. Optional."
     },
     "loginEntry": "Sign in / Sync",
-    "notConfigured": "No server connected"
+    "notConfigured": "No server connected",
+    "openWorkspace": "Open workspace",
+    "openFailed": "Failed to open",
+    "openErrors": {
+      "invalid-url": "Invalid server address",
+      "unsupported-protocol": "Only http / https addresses are supported",
+      "unavailable": "Could not open the remote window"
+    }
   }
 }
