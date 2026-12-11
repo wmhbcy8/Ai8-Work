@@ -6,7 +6,9 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  canRunLocalTools,
   createProfileId,
+  isDataHub,
   isInsecureUrl,
   isPrivateHost,
   listServerEntries,
@@ -14,6 +16,7 @@ import {
   parseProfiles,
   primaryServerUrl,
   probeEndpoint,
+  roleOf,
   validateProfileDraft,
   type ServerProfile,
 } from './serverProfile';
@@ -133,7 +136,12 @@ describe('validateProfileDraft', () => {
   it('正常输入规范化后通过', () => {
     const r = validateProfileDraft({ name: ' 家里 NAS ', internalUrl: '192.168.1.10:25808' });
     expect(r.ok).toBe(true);
-    expect(r.value).toEqual({ name: '家里 NAS', internalUrl: 'http://192.168.1.10:25808', externalUrl: undefined });
+    expect(r.value).toEqual({
+      name: '家里 NAS',
+      internalUrl: 'http://192.168.1.10:25808',
+      externalUrl: undefined,
+      role: 'both',
+    });
   });
 
   it('缺少名称报错', () => {
@@ -229,5 +237,51 @@ describe('probeEndpoint', () => {
   it('拼接真实健康路由并去掉多余斜杠', () => {
     expect(probeEndpoint('https://a.com/')).toBe('https://a.com/api/auth/user');
     expect(probeEndpoint('https://a.com/ai8')).toBe('https://a.com/ai8/api/auth/user');
+  });
+});
+
+describe('用途（任务在哪台机器上执行）', () => {
+  it('未指定用途时按 both 处理（兼容旧档案）', () => {
+    expect(roleOf(mk())).toBe('both');
+    expect(roleOf(mk({ role: undefined }))).toBe('both');
+  });
+
+  it('数据中心不承载本地工具任务', () => {
+    const hub = mk({ role: 'hub' });
+    expect(canRunLocalTools(hub)).toBe(false);
+    expect(isDataHub(hub)).toBe(true);
+  });
+
+  it('执行节点能用本地 MCP，但不承担共享数据', () => {
+    const executor = mk({ role: 'executor' });
+    expect(canRunLocalTools(executor)).toBe(true);
+    expect(isDataHub(executor)).toBe(false);
+  });
+
+  it('both 同时承担两种角色', () => {
+    const both = mk({ role: 'both' });
+    expect(canRunLocalTools(both)).toBe(true);
+    expect(isDataHub(both)).toBe(true);
+  });
+
+  it('校验时未指定用途默认 both', () => {
+    const r = validateProfileDraft({ name: 'x', externalUrl: 'https://a.com' });
+    expect(r.ok).toBe(true);
+    expect(r.value?.role).toBe('both');
+  });
+
+  it('校验时保留显式指定的用途', () => {
+    const r = validateProfileDraft({ name: 'x', externalUrl: 'https://a.com', role: 'executor' });
+    expect(r.value?.role).toBe('executor');
+  });
+
+  it('存档里保留合法用途，丢弃非法值', () => {
+    const raw = JSON.stringify([
+      { id: 'a', name: 'n', externalUrl: 'https://a.com', role: 'executor' },
+      { id: 'b', name: 'n2', externalUrl: 'https://b.com', role: 'weird' },
+    ]);
+    const parsed = parseProfiles(raw);
+    expect(parsed[0].role).toBe('executor');
+    expect(parsed[1].role).toBeUndefined();
   });
 });

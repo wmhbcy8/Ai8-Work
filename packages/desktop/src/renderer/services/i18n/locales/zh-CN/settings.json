@@ -1476,7 +1476,8 @@
       "internalHint": "同一局域网时优先使用，速度更快。可留空。",
       "externalUrl": "外网地址",
       "externalPlaceholder": "例如 https://ai8.example.com",
-      "externalHint": "出门在外时使用；建议配置 HTTPS。可留空。"
+      "externalHint": "出门在外时使用；建议配置 HTTPS。可留空。",
+      "role": "用途"
     },
     "loginEntry": "登录 / 同步",
     "notConfigured": "未连接服务器",
@@ -1486,6 +1487,14 @@
       "invalid-url": "服务器地址无效",
       "unsupported-protocol": "仅支持 http / https 地址",
       "unavailable": "无法打开远程窗口"
+    },
+    "role": {
+      "hub": "数据中心",
+      "executor": "执行节点",
+      "both": "数据中心 + 执行节点",
+      "hubHint": "只存会话与记忆，供多台设备访问。任务不在这台机器上执行，因此用不到任何电脑的本地工具。",
+      "executorHint": "任务在这台机器的 agent 上执行，可以使用它自己的文件、命令行与本地 MCP（闲鱼客服台 / 微信 iLink 等）。",
+      "bothHint": "既存数据又执行任务。单机自托管的常见形态。"
     }
   }
 }

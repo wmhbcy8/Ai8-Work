@@ -1475,7 +1475,8 @@
       "internalHint": "Preferred when on the same network — usually faster. Optional.",
       "externalUrl": "Public address",
       "externalPlaceholder": "e.g. https://ai8.example.com",
-      "externalHint": "Used when away from home; HTTPS recommended. Optional."
+      "externalHint": "Used when away from home; HTTPS recommended. Optional.",
+      "role": "Role"
     },
     "loginEntry": "Sign in / Sync",
     "notConfigured": "No server connected",
@@ -1485,6 +1486,14 @@
       "invalid-url": "Invalid server address",
       "unsupported-protocol": "Only http / https addresses are supported",
       "unavailable": "Could not open the remote window"
+    },
+    "role": {
+      "hub": "Data hub",
+      "executor": "Executor",
+      "both": "Hub + executor",
+      "hubHint": "Stores conversations and memory for multiple devices. Tasks do NOT run here, so no local tools on any computer are available.",
+      "executorHint": "Tasks run on this machine’s agent, so its files, shell and local MCP servers (Xianyu desk, WeChat iLink, etc.) are available.",
+      "bothHint": "Stores data and runs tasks — common for a single-machine self-host."
     }
   }
 }

@@ -5,14 +5,18 @@
  */
 
 import {
+  canRunLocalTools,
   createProfileId,
+  isDataHub,
   isInsecureUrl,
   isPrivateHost,
   listServerEntries,
   primaryServerUrl,
+  roleOf,
   validateProfileDraft,
   type ProbeResult,
   type ServerProfile,
+  type ServerRole,
 } from '@/common/types/serverProfile';
 import { ipcBridge } from '@/common';
 import {
@@ -26,7 +30,7 @@ import {
   upsertProfile,
 } from '@/renderer/services/serverProfileStore';
 import AionModal from '@/renderer/components/base/AionModal';
-import { Button, Empty, Input, Message, Popconfirm, Tag, Tooltip } from '@arco-design/web-react';
+import { Button, Empty, Input, Message, Popconfirm, Radio, Tag, Tooltip } from '@arco-design/web-react';
 import { Browser, CheckOne, Copy, Delete, Earth, Link, Plus, Signal } from '@icon-park/react';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -47,14 +51,19 @@ const ServerSettings: React.FC = () => {
   const [probe, setProbe] = useState<Record<string, ProbeState>>({});
   const [modalVisible, setModalVisible] = useState(false);
   const [editing, setEditing] = useState<ServerProfile | null>(null);
-  const [form, setForm] = useState({ name: '', internalUrl: '', externalUrl: '' });
+  const [form, setForm] = useState<{ name: string; internalUrl: string; externalUrl: string; role: ServerRole }>({
+    name: '',
+    internalUrl: '',
+    externalUrl: '',
+    role: 'both',
+  });
   const [errors, setErrors] = useState<string[]>([]);
 
   useEffect(() => subscribeProfiles((next) => setProfiles(next)), []);
 
   const openCreate = useCallback(() => {
     setEditing(null);
-    setForm({ name: '', internalUrl: '', externalUrl: '' });
+    setForm({ name: '', internalUrl: '', externalUrl: '', role: 'both' });
     setErrors([]);
     setModalVisible(true);
   }, []);
@@ -65,6 +74,7 @@ const ServerSettings: React.FC = () => {
       name: profile.name,
       internalUrl: profile.internalUrl ?? '',
       externalUrl: profile.externalUrl ?? '',
+      role: roleOf(profile),
     });
     setErrors([]);
     setModalVisible(true);
@@ -88,6 +98,7 @@ const ServerSettings: React.FC = () => {
       name: value.name,
       internalUrl: value.internalUrl,
       externalUrl: value.externalUrl,
+      role: value.role,
       preferredEntry: editing?.preferredEntry,
       lastConnectedAt: editing?.lastConnectedAt,
       createdAt: editing?.createdAt ?? Date.now(),
@@ -269,6 +280,11 @@ const ServerSettings: React.FC = () => {
                             {t('settings.server.active')}
                           </Tag>
                         )}
+                        <Tooltip content={t(`settings.server.role.${roleOf(profile)}Hint`)}>
+                          <Tag size='small' color={roleOf(profile) === 'hub' ? 'gray' : 'green'}>
+                            {t(`settings.server.role.${roleOf(profile)}`)}
+                          </Tag>
+                        </Tooltip>
                         {renderStatus(profile)}
                       </div>
                       {renderEntries(profile)}
@@ -374,6 +390,21 @@ const ServerSettings: React.FC = () => {
               ))}
             </div>
           )}
+          <div>
+            <div className='text-13px text-t-primary mb-4px'>{t('settings.server.form.role')}</div>
+            <Radio.Group
+              type='button'
+              value={form.role}
+              onChange={(v) => setForm((f) => ({ ...f, role: v as ServerRole }))}
+            >
+              <Radio value='hub'>{t('settings.server.role.hub')}</Radio>
+              <Radio value='executor'>{t('settings.server.role.executor')}</Radio>
+              <Radio value='both'>{t('settings.server.role.both')}</Radio>
+            </Radio.Group>
+            <div className='text-12px text-t-tertiary mt-6px leading-relaxed'>
+              {t(`settings.server.role.${form.role}Hint`)}
+            </div>
+          </div>
           <div>
             <div className='text-13px text-t-primary mb-4px'>{t('settings.server.form.name')}</div>
             <Input

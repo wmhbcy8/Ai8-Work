@@ -14,6 +14,20 @@
  * 本模块只包含纯逻辑与类型，不依赖 React / Electron，便于单测。
  */
 
+/**
+ * 档案用途（决定「任务在哪台机器上执行」）
+ *
+ * 这是 AI8 与纯云产品最关键的差别，必须在 UI 上讲清楚：
+ *
+ * - `hub`      共享数据中心：NAS / VPS。存会话、助理、记忆，供多设备访问。
+ *              它**自己不会**调用你家里那台电脑的本地 MCP。
+ * - `executor` 执行节点：你自己的一台电脑，开着「Web 服务」。
+ *              从手机连它的 WebUI，任务就在**这台电脑**上跑，
+ *              因此能用到它的本地文件、CLI 与本地 MCP（闲鱼客服台 / 微信 iLink 等）。
+ * - `both`     同一台机器既是数据中心也是执行节点（单机自托管常见）。
+ */
+export type ServerRole = 'hub' | 'executor' | 'both';
+
 export interface ServerProfile {
   /** 稳定唯一 id，创建后不变 */
   id: string;
@@ -23,6 +37,8 @@ export interface ServerProfile {
   internalUrl?: string;
   /** 外网地址，如 https://ai8.example.com（可为空） */
   externalUrl?: string;
+  /** 用途；未指定时按 `both` 处理（不打断已有档案） */
+  role?: ServerRole;
   /** 最近一次连接实际使用的入口，用于下次优先尝试 */
   preferredEntry?: 'internal' | 'external';
   /** 最近一次成功连接时间（ms 时间戳） */
@@ -155,6 +171,7 @@ export interface ProfileDraft {
   name: string;
   internalUrl?: string;
   externalUrl?: string;
+  role?: ServerRole;
 }
 
 export type ValidationError =
@@ -166,7 +183,7 @@ export interface ValidationResult {
   ok: boolean;
   errors: ValidationError[];
   /** 规范化后的值，仅在 ok 时可用 */
-  value?: { name: string; internalUrl?: string; externalUrl?: string };
+  value?: { name: string; internalUrl?: string; externalUrl?: string; role: ServerRole };
 }
 
 /**
@@ -174,8 +191,7 @@ export interface ValidationResult {
  * @param draft 用户输入
  * @param existing 现有档案（用于重名与重复地址检查）
  * @param selfId 编辑时传入自身 id，避免与自己比较
- */
-export function validateProfileDraft(
+ */export function validateProfileDraft(
   draft: ProfileDraft,
   existing: ServerProfile[] = [],
   selfId?: string
@@ -212,7 +228,11 @@ export function validateProfileDraft(
   }
 
   if (errors.length > 0) return { ok: false, errors };
-  return { ok: true, errors: [], value: { name, internalUrl, externalUrl } };
+  return {
+    ok: true,
+    errors: [],
+    value: { name, internalUrl, externalUrl, role: draft.role ?? 'both' },
+  };
 }
 
 /** 生成档案 id（避免依赖 crypto.randomUUID 在旧环境缺失） */
@@ -250,6 +270,7 @@ export function parseProfiles(raw: string | null | undefined): ServerProfile[] {
       name: p.name.trim().slice(0, MAX_NAME_LENGTH),
       internalUrl,
       externalUrl,
+      role: isServerRole(p.role) ? p.role : undefined,
       preferredEntry: p.preferredEntry === 'external' ? 'external' : p.preferredEntry === 'internal' ? 'internal' : undefined,
       lastConnectedAt: typeof p.lastConnectedAt === 'number' ? p.lastConnectedAt : undefined,
       createdAt: typeof p.createdAt === 'number' ? p.createdAt : Date.now(),
@@ -261,4 +282,28 @@ export function parseProfiles(raw: string | null | undefined): ServerProfile[] {
 /** 探活请求的 URL：命中后端真实路由，未登录会返回 401，同样说明服务活着 */
 export function probeEndpoint(baseUrl: string): string {
   return `${baseUrl.replace(/\/+$/, '')}/api/auth/user`;
+}
+
+export function isServerRole(value: unknown): value is ServerRole {
+  return value === 'hub' || value === 'executor' || value === 'both';
+}
+
+/** 档案用途，未指定时按 both 处理（兼容早期没有该字段的档案） */
+export function roleOf(profile: ServerProfile): ServerRole {
+  return isServerRole(profile.role) ? profile.role : 'both';
+}
+
+/**
+ * 该档案能否承载「本地工具」任务。
+ * 只有执行节点（或两者兼具）上的 agent 才能调用其所在机器的本地 MCP。
+ */
+export function canRunLocalTools(profile: ServerProfile): boolean {
+  const role = roleOf(profile);
+  return role === 'executor' || role === 'both';
+}
+
+/** 该档案是否承载共享数据（会话 / 记忆） */
+export function isDataHub(profile: ServerProfile): boolean {
+  const role = roleOf(profile);
+  return role === 'hub' || role === 'both';
 }
