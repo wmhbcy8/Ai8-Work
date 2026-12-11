@@ -2,6 +2,14 @@ name: selfhost-deploy-checks
 
 # 自托管部署包的静态自检 + 离线安装演练。
 # 不依赖真实服务器：用桩命令跑完整安装/升级/卸载/防篡改路径。
+#
+# ⚠️ 文件名带 .disabled，GitHub 不会执行。启用方式：
+#     git mv deploy/selfhost/ci/selfhost-deploy-checks.yml.disabled \
+#            .github/workflows/selfhost-deploy-checks.yml
+#     git commit -m "ci: enable selfhost deploy checks" && git push
+#
+# 推送 token 需具备 `workflow` scope，否则 GitHub 会拒绝该文件：
+#   gh auth refresh -s workflow   （或重新生成 PAT 并勾选 workflow）
 
 on:
   push:

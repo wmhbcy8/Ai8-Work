@@ -330,7 +330,33 @@ sudo bash install.sh --version 1.2.3
 
 ---
 
-## 11. 许可与分发
+## 11. 开发自检与 CI
+
+本目录自带两套检查，**不需要服务器**即可运行：
+
+```bash
+bash deploy/selfhost/verify.sh        # 静态自检：占位符、渲染结果、nginx 关键指令、架构命名
+bash deploy/selfhost/test-install.sh  # 离线安装演练：桩命令跑安装/升级/卸载/防篡改（22 项断言）
+```
+
+`test-install.sh` 会造一个与真实发布包同结构的假包，本地冒充 release 源，
+完整走一遍 `install.sh`，因此改脚本后务必先跑它。
+
+GitHub Actions 版本放在 `ci/selfhost-deploy-checks.yml.disabled`（文件名带 `.disabled` 不会被触发）。
+启用：
+
+```bash
+git mv deploy/selfhost/ci/selfhost-deploy-checks.yml.disabled \
+       .github/workflows/selfhost-deploy-checks.yml
+git commit -m "ci: enable selfhost deploy checks" && git push
+```
+
+推送该文件要求 token 具备 `workflow` scope，否则 GitHub 会拒绝：
+`gh auth refresh -s workflow`，或重新生成 PAT 并勾选 `workflow`。
+
+---
+
+## 12. 许可与分发
 
 服务端打包的是 AionUi / aioncore 的上游二进制（与桌面端同源）。
 自托管分发前请确认上游许可与再分发条款；本目录的脚本与文档属于 AI8 Work 的增量部分。
