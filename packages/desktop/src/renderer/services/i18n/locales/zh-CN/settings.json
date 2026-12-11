@@ -1417,5 +1417,68 @@
   "fontWeightRegular": "常规",
   "fontWeightMedium": "中等",
   "fontWeightSemibold": "半粗",
-  "fontWeightBold": "粗体"
+  "fontWeightBold": "粗体",
+  "server": {
+    "title": "服务器",
+    "description": "登记你自己的 AI8 Work 服务器。会话、助理、技能与记忆都存在服务器上，换设备登录同一台服务器即可继续。",
+    "add": "添加服务器",
+    "addFirst": "添加第一台服务器",
+    "empty": "还没有服务器。可以连自己的 VPS、群晖或内网机器。",
+    "active": "当前使用",
+    "activated": "已切换当前服务器",
+    "added": "服务器已添加",
+    "saved": "已保存",
+    "edit": "编辑",
+    "delete": "删除",
+    "deleteConfirm": "删除这台服务器？只删除本机记录，服务器上的数据不受影响。",
+    "cancel": "取消",
+    "save": "保存",
+    "addTitle": "添加服务器",
+    "editTitle": "编辑服务器",
+    "probe": "测试连接",
+    "openInBrowser": "在浏览器打开",
+    "copyUrl": "复制地址",
+    "copied": "地址已复制",
+    "copyFailed": "复制失败",
+    "setActive": "设为当前",
+    "activeSet": "已设为当前服务器",
+    "insecure": "不安全",
+    "insecureHint": "当前使用明文 HTTP。公网访问请配置 HTTPS，否则登录凭据与对话内容可能被窃听。",
+    "lastConnected": "上次连接：{{time}}",
+    "footnote": "「连哪台服务器」是这台设备的设置，不会同步到其他设备。服务器上部署的数据会跟随账号，在其他设备登录同一台服务器即可看到。部署方法见项目内 deploy/selfhost 文档。",
+    "entry": {
+      "internal": "内网",
+      "external": "外网"
+    },
+    "status": {
+      "unknown": "未测试",
+      "probing": "测试中…",
+      "ok": "可连接",
+      "unreachable": "连接失败",
+      "invalid": "地址无效"
+    },
+    "errors": {
+      "name": {
+        "empty": "请填写名称",
+        "too-long": "名称不能超过 64 个字符"
+      },
+      "url": {
+        "empty": "请至少填写一个地址（内网或外网）",
+        "invalid": "地址格式不正确，只支持 http 或 https",
+        "duplicate": "该地址已被其他服务器使用"
+      }
+    },
+    "form": {
+      "name": "名称",
+      "namePlaceholder": "例如：家里 NAS、公司服务器",
+      "internalUrl": "内网地址",
+      "internalPlaceholder": "例如 192.168.1.10:25808",
+      "internalHint": "同一局域网时优先使用，速度更快。可留空。",
+      "externalUrl": "外网地址",
+      "externalPlaceholder": "例如 https://ai8.example.com",
+      "externalHint": "出门在外时使用；建议配置 HTTPS。可留空。"
+    },
+    "loginEntry": "登录 / 同步",
+    "notConfigured": "未连接服务器"
+  }
 }

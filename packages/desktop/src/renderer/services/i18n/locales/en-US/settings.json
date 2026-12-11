@@ -1416,5 +1416,68 @@
   "fontWeightRegular": "Regular",
   "fontWeightMedium": "Medium",
   "fontWeightSemibold": "Semibold",
-  "fontWeightBold": "Bold"
+  "fontWeightBold": "Bold",
+  "server": {
+    "title": "Servers",
+    "description": "Register your own AI8 Work servers. Conversations, assistants, skills and memory live on the server, so signing in to the same server from another device picks up where you left off.",
+    "add": "Add server",
+    "addFirst": "Add your first server",
+    "empty": "No servers yet. You can connect to your own VPS, NAS or a machine on your LAN.",
+    "active": "In use",
+    "activated": "Switched to this server",
+    "added": "Server added",
+    "saved": "Saved",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteConfirm": "Remove this server? Only the record on this device is removed; data on the server is untouched.",
+    "cancel": "Cancel",
+    "save": "Save",
+    "addTitle": "Add server",
+    "editTitle": "Edit server",
+    "probe": "Test connection",
+    "openInBrowser": "Open in browser",
+    "copyUrl": "Copy address",
+    "copied": "Address copied",
+    "copyFailed": "Copy failed",
+    "setActive": "Use this server",
+    "activeSet": "Set as current server",
+    "insecure": "Insecure",
+    "insecureHint": "Plain HTTP is in use. Configure HTTPS for public access, otherwise credentials and conversations may be intercepted.",
+    "lastConnected": "Last connected: {{time}}",
+    "footnote": "Which server to connect to is a per-device setting and is not synced. Data deployed on the server follows the account — sign in to the same server from another device to see it. See the deploy/selfhost docs in the repository.",
+    "entry": {
+      "internal": "LAN",
+      "external": "Public"
+    },
+    "status": {
+      "unknown": "Not tested",
+      "probing": "Testing…",
+      "ok": "Reachable",
+      "unreachable": "Unreachable",
+      "invalid": "Invalid address"
+    },
+    "errors": {
+      "name": {
+        "empty": "Please enter a name",
+        "too-long": "Name must be 64 characters or fewer"
+      },
+      "url": {
+        "empty": "Please provide at least one address (LAN or public)",
+        "invalid": "Invalid address; only http and https are supported",
+        "duplicate": "This address is already used by another server"
+      }
+    },
+    "form": {
+      "name": "Name",
+      "namePlaceholder": "e.g. Home NAS, Work server",
+      "internalUrl": "LAN address",
+      "internalPlaceholder": "e.g. 192.168.1.10:25808",
+      "internalHint": "Preferred when on the same network — usually faster. Optional.",
+      "externalUrl": "Public address",
+      "externalPlaceholder": "e.g. https://ai8.example.com",
+      "externalHint": "Used when away from home; HTTPS recommended. Optional."
+    },
+    "loginEntry": "Sign in / Sync",
+    "notConfigured": "No server connected"
+  }
 }

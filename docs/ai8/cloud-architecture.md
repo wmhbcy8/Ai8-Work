@@ -369,6 +369,55 @@ UI：未登录显示人形图标 + "登录"，已登录显示头像 + 名字（�
 
 ---
 
+## 13.5 实现进度（随代码更新）
+
+| 阶段 | 内容 | 状态 | 入口 |
+|---|---|---|---|
+| S1 | 自托管部署包（install.sh / systemd / nginx / Docker / 备份 / 自检） | ✅ 完成 | `deploy/selfhost/` |
+| S2 | 客户端「服务器档案」：多服务器登记、双地址、探活、自动择路 | ✅ 完成 | 设置 → 服务器 |
+| S3 | 侧栏账号/登录入口（未配置时显示「登录 / 同步」） | ✅ 完成 | 侧栏底部，设置按钮旁 |
+| S4 | 桌面端连远端服务器（baseURL 切换 + 令牌 + 离线队列） | ⏳ 待做 | — |
+| S5 | 首登三态合并向导（§13.3） | ⏳ 待做 | — |
+| S6 | 同步引擎（消息增量 / 配置 LWW / 附件内容寻址） | ⏳ 待做 | — |
+| S7 | 记忆服务（分层 + 闸门 + 检索 MCP） | ⏳ 待做 | — |
+
+### S2 客户端实现说明
+
+| 文件 | 职责 |
+|---|---|
+| `packages/desktop/src/common/types/serverProfile.ts` | 纯逻辑：地址规范化、内网判定、入口排序、草稿校验、存档解析（可单测） |
+| `packages/desktop/src/common/types/serverProfile.test.ts` | 单测（vitest，29 项断言） |
+| `packages/desktop/src/renderer/services/serverProfileStore.ts` | localStorage 持久化 + 订阅 + 探活（`probeServer` / `probeProfile`） |
+| `packages/desktop/src/renderer/pages/settings/ServerSettings.tsx` | 设置 → 服务器 页面 |
+| `Sider/SiderFooter.tsx` + `Sider/index.tsx` | 侧栏底部账号入口 |
+
+几个刻意的选择：
+
+1. **档案存 localStorage 而非账号配置**——「连哪台服务器」是设备属性（家里台式机走内网、笔记本走外网），
+   不该跨设备同步；同步的是服务器上的数据，不是"连哪儿"。
+2. **地址自动规范化**——允许省略协议（`192.168.1.10:25808` → `http://...`），统一去尾斜杠，
+   丢弃 query/hash，拒绝非 http(s)。单标签主机名（`nas`）视为合法，自托管很常见。
+3. **双地址自动择路**——`listServerEntries` 按"上次成功的入口 → 内网 → 外网"排序，
+   `probeProfile` 逐个尝试，第一个可达即命中；成功后写回 `preferredEntry`。
+4. **探活用 `mode: 'no-cors'`**——自托管服务器默认不会给桌面端 origin 开 CORS，
+   普通 fetch 会被拦成网络错误，无法区分"服务器挂了"和"被 CORS 拦了"。
+   no-cors 下只要能建连拿到响应就 resolve，足以判断存活（代价是读不到状态码）。
+5. **明文 HTTP 提示只在公网地址上出现**——内网 `192.168.x` 用 http 是常态，不该一直报警。
+
+### S3 侧栏入口行为
+
+| 运行形态 | 未登录 / 未配置 | 已配置 |
+|---|---|---|
+| Web 端 | 显示「登录 / 同步」，点击跳 `/login`（服务器自带的登录页） | 已登录显示「退出登录」（原有行为） |
+| 桌面端 | 显示「登录 / 同步」，点击进 设置 → 服务器 | 显示服务器名 + 地址 + 连接状态点 |
+
+状态点：绿 = 最近一次连接成功，橙 = 尚未连通。
+
+> 桌面端「连远端服务器」的完整链路（baseURL 切换、cookie/令牌、离线队列）属于 S4。
+> 当前入口到达的是服务器档案管理页，不改变现有本地模式。
+
+---
+
 ## 14. 自托管优先（BYO Server）架构
 
 ### 14.1 判断

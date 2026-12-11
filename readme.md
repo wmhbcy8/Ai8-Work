@@ -228,7 +228,9 @@ curl -fsSL https://raw.githubusercontent.com/wmhbcy8/Ai8-Work/master/deploy/self
 - **三种部署方式** — 一键脚本（systemd）· 宝塔面板（反代）· Docker / 群晖（NAS）
 - **数据完全自持** — 全部数据落在一个目录，备份 = 打包该目录
 - **不依赖任何云服务** — 不需要公网 IP（可配 Tailscale / Cloudflare Tunnel），不经过我们的服务器
-- **无公网 IP 也能用** — 桌面端支持「内网地址 + 外网地址」双入口自动切换
+- **多服务器档案** — 设置 → 服务器 登记多台（家里 NAS / 公司 VPS），侧栏一键切换
+- **内网 + 外网双入口** — 同一台服务器配两个地址，自动择路：在家走内网、出门走外网
+- **状态一眼可见** — 侧栏底部显示当前服务器与连接状态，探活失败会明确提示
 
 部署文档（含宝塔图解步骤、群晖、备份、升级、排障）见 **[deploy/selfhost/README.md](./deploy/selfhost/README.md)**。
 架构与同步设计见 **[docs/ai8/cloud-architecture.md](./docs/ai8/cloud-architecture.md)**。

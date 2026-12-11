@@ -1,6 +1,7 @@
 import classNames from 'classnames';
 import React, { Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { usePreviewContext } from '@renderer/pages/conversation/Preview/context/PreviewContext';
 import { cleanupSiderTooltips, getSiderTooltipProps } from '@renderer/utils/ui/siderTooltip';
 import { useAuth } from '@renderer/hooks/context/AuthContext';
@@ -18,6 +19,8 @@ import {
 import SiderFooter from './SiderFooter';
 import TeamSiderSection from './TeamSiderSection';
 import siderStyles from './Sider.module.css';
+import { getActiveProfile, subscribeProfiles } from '@renderer/services/serverProfileStore';
+import { primaryServerUrl, type ServerProfile } from '@/common/types/serverProfile';
 
 const WorkspaceGroupedHistory = React.lazy(() => import('@renderer/pages/conversation/GroupedHistory'));
 const SettingsSider = React.lazy(() => import('@renderer/pages/settings/components/SettingsSider'));
@@ -37,11 +40,26 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
   const { closePreview, clearPreviewForScope } = usePreviewContext();
   const { logout, status } = useAuth();
   const { theme, setTheme } = useThemeContext();
+  const { t } = useTranslation();
   const [isBatchMode, setIsBatchMode] = useState(false);
   const isSettings = pathname.startsWith('/settings');
   const lastNonSettingsPathRef = useRef('/guid');
   const showLogout =
     typeof window !== 'undefined' && !(window as { electronAPI?: unknown }).electronAPI && status === 'authenticated';
+
+  // 账号 / 服务器入口：桌面端用于连接自托管服务器，Web 端未登录时用于登录。
+  const isDesktopShell = typeof window !== 'undefined' && !!(window as { electronAPI?: unknown }).electronAPI;
+  const [activeServer, setActiveServer] = useState<ServerProfile | null>(() => getActiveProfile());
+  useEffect(() => subscribeProfiles(() => setActiveServer(getActiveProfile())), []);
+  const authenticated = status === 'authenticated';
+  const showAccount = !showLogout && (isDesktopShell || !authenticated);
+  const accountLabel = activeServer?.name ?? t('settings.server.loginEntry', { defaultValue: 'Sign in' });
+  const accountSublabel = activeServer
+    ? (primaryServerUrl(activeServer) ?? '')
+    : authenticated
+      ? t('settings.server.notConfigured', { defaultValue: 'Not connected' })
+      : undefined;
+  const accountConnected = !!activeServer?.lastConnectedAt;
 
   useEffect(() => {
     if (!pathname.startsWith('/settings')) {
@@ -60,6 +78,24 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
     if (onSessionClick) {
       onSessionClick();
     }
+  };
+
+  /**
+   * 账号 / 服务器入口
+   *
+   * - Web 端未登录：跳服务器自身的登录页（cookie 与 HSTS 都挂在服务器域下，整页跳转最稳妥）
+   * - 其余情况：进入「服务器」设置，登记 / 切换要连接的自托管服务器
+   */
+  const handleAccountClick = () => {
+    cleanupSiderTooltips();
+    blurActiveElement();
+    if (!isDesktopShell && !authenticated) {
+      window.location.href = '/login';
+      return;
+    }
+    Promise.resolve(navigate('/settings/server')).catch((error) => {
+      console.error('Navigation failed:', error);
+    });
   };
 
   const handleSettingsClick = () => {
@@ -304,6 +340,11 @@ const Sider: React.FC<SiderProps> = ({ onSessionClick, collapsed = false }) => {
         onThemeToggle={handleQuickThemeToggle}
         showLogout={showLogout}
         onLogoutClick={handleLogout}
+        showAccount={showAccount}
+        accountLabel={accountLabel}
+        accountSublabel={accountSublabel}
+        accountConnected={accountConnected}
+        onAccountClick={handleAccountClick}
       />
     </div>
   );
