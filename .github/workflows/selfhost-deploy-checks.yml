@@ -1,0 +1,61 @@
+name: selfhost-deploy-checks
+
+# 自托管部署包的静态自检 + 离线安装演练。
+# 不依赖真实服务器：用桩命令跑完整安装/升级/卸载/防篡改路径。
+
+on:
+  push:
+    branches: [master, develop, feat/selfhost]
+    paths:
+      - 'deploy/selfhost/**'
+      - '.github/workflows/selfhost-deploy-checks.yml'
+  pull_request:
+    paths:
+      - 'deploy/selfhost/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: selfhost-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: 部署包自检
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Shell 语法
+        run: |
+          bash -n deploy/selfhost/install.sh
+          bash -n deploy/selfhost/backup.sh
+          bash -n deploy/selfhost/verify.sh
+          bash -n deploy/selfhost/test-install.sh
+
+      - name: 静态自检
+        run: bash deploy/selfhost/verify.sh
+
+      - name: 离线安装演练（安装 / 升级 / 卸载 / 防篡改）
+        run: bash deploy/selfhost/test-install.sh
+
+      - name: 备份脚本冒烟测试
+        run: |
+          set -euo pipefail
+          T=$(mktemp -d)
+          mkdir -p "$T/data/conversations/c1" "$T/data/logs"
+          sqlite3 "$T/data/aionui-backend.db" "create table t(a); insert into t values(1);"
+          echo hi > "$T/data/conversations/c1/m.txt"
+          echo log > "$T/data/logs/l.log"
+          bash deploy/selfhost/backup.sh --data-dir "$T/data" --dest "$T/bk" --keep 2
+          F=$(ls "$T"/bk/ai8-backup-*.tar.gz)
+          test -f "$F"
+          tar -tzf "$F" | grep -q 'aionui-backend.db'
+          tar -tzf "$F" | grep -q 'conversations/c1/m.txt'
+          if tar -tzf "$F" | grep -q 'logs/'; then echo "备份不应包含 logs/"; exit 1; fi
+          tar -xzOf "$F" ./aionui-backend.db > "$T/restored.db"
+          test "$(sqlite3 "$T/restored.db" 'select a from t;')" = "1"
+          echo "备份/恢复往返校验通过"

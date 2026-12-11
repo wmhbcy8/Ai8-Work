@@ -1,0 +1,29 @@
+[Unit]
+Description=AI8 Work server (AionUi Web UI + aioncore)
+Documentation=https://github.com/wmhbcy8/Ai8-Work/tree/master/deploy/selfhost
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@USER@
+WorkingDirectory=@INSTALL_DIR@
+EnvironmentFile=-@CONF_DIR@/ai8-work.env
+Environment=HOME=@DATA_DIR@
+ExecStart=@INSTALL_DIR@/aionui-web start --no-open @BIND_FLAG@ --port @PORT@ --data-dir @DATA_DIR@ --log-dir @DATA_DIR@/logs
+Restart=on-failure
+RestartSec=3
+# 关闭 core dump，避免把数据库内存页写进磁盘
+LimitCORE=0
+# 文件描述符：长连接 + WebSocket 较多
+LimitNOFILE=65535
+# 轻量加固（数据目录仍需可写）
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+ReadWritePaths=@DATA_DIR@
+
+[Install]
+WantedBy=multi-user.target

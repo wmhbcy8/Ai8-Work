@@ -1,0 +1,49 @@
+# AI8 Work 自托管（Docker Compose）
+#
+#   cd deploy/selfhost/docker
+#   VERSION=1.2.3 docker compose up -d --build
+#   docker logs -f ai8-work            # 首次启动会打印管理员密码
+#
+# 默认只把端口映射到宿主机 127.0.0.1，由 Nginx/Caddy/群晖反代暴露到公网。
+# 若确实需要直接对外，改成 "25808:25808" 并自行处理 TLS。
+
+services:
+  ai8-work:
+    build:
+      context: .
+      args:
+        VERSION: "${VERSION:?请在环境或 .env 中设置 VERSION，例如 VERSION=1.2.3}"
+        TARGETARCH: "${TARGETARCH:-amd64}"
+    image: ai8-work/server:${VERSION}
+    container_name: ai8-work
+    ports:
+      - "127.0.0.1:25808:25808"
+    volumes:
+      - ai8-data:/data
+    environment:
+      - TZ=${TZ:-Asia/Shanghai}
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      # 401/403 说明后端已就绪（未登录），只有连接失败或 5xx 才判定不健康
+      test:
+        - "CMD-SHELL"
+        - "code=$$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:25808/api/auth/user || echo 000); case \"$$code\" in 200|204|401|403) exit 0;; *) exit 1;; esac"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 25s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  ai8-data:
+    # 群晖 / 需要可见的备份目录时，改用绑定挂载：
+    # driver_opts:
+    #   type: none
+    #   o: bind
+    #   device: /volume1/docker/ai8-work/data
+    # 注意绑定挂载需要先：chown -R 10001:10001 <宿主机目录>

@@ -216,6 +216,23 @@ Ai8 Work 自动检测并统一管理，在一个界面里与它们全部协作�
   <img src="./docs/screenshots/channels.jpg" alt="设置 → 渠道：Telegram / Slack / Discord / 飞书 / 钉钉 / 企业微信" width="800">
 </p>
 
+#### 🏠 自托管服务端 —— 多台设备共享同一份会话与记忆
+
+_一台服务器 / NAS，一个域名：换电脑、换手机都不用重新配置，对话与记忆跟着账号走。_
+
+```bash
+# Linux VPS：一条命令（自动下载、校验、装成 systemd 服务）
+curl -fsSL https://raw.githubusercontent.com/wmhbcy8/Ai8-Work/master/deploy/selfhost/install.sh | sudo bash
+```
+
+- **三种部署方式** — 一键脚本（systemd）· 宝塔面板（反代）· Docker / 群晖（NAS）
+- **数据完全自持** — 全部数据落在一个目录，备份 = 打包该目录
+- **不依赖任何云服务** — 不需要公网 IP（可配 Tailscale / Cloudflare Tunnel），不经过我们的服务器
+- **无公网 IP 也能用** — 桌面端支持「内网地址 + 外网地址」双入口自动切换
+
+部署文档（含宝塔图解步骤、群晖、备份、升级、排障）见 **[deploy/selfhost/README.md](./deploy/selfhost/README.md)**。
+架构与同步设计见 **[docs/ai8/cloud-architecture.md](./docs/ai8/cloud-architecture.md)**。
+
 ### ⏰ 定时任务 —— 让 AI 自动驾驶
 
 _设置一次，AI 智能体按计划自动运行，真正做到 24/7 无人值守。_
