@@ -14,6 +14,7 @@ import { initWebuiBridge } from './webuiBridge';
 import { initThemeBridge } from './themeBridge';
 import { initKnowledgeBaseBridge } from './knowledgeBaseBridge';
 import { initRemoteServerBridge } from './remoteServerBridge';
+import { initWorkspaceMigrationBridge } from './workspaceMigrationBridge';
 
 export type BridgeDependencies = Record<string, never>;
 
@@ -28,6 +29,7 @@ export function initAllBridges(_deps: BridgeDependencies = {}): void {
   initThemeBridge();
   initKnowledgeBaseBridge();
   initRemoteServerBridge();
+  initWorkspaceMigrationBridge();
 }
 
 export {
@@ -41,6 +43,7 @@ export {
   initUpdateBridge,
   initWindowControlsBridge,
   initWebuiBridge,
+  initWorkspaceMigrationBridge,
 };
 export { registerWindowMaximizeListeners } from './windowControlsBridge';
 export const disposeAllTeamSessions = (): Promise<void> => Promise.resolve();

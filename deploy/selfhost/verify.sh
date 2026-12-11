@@ -49,11 +49,14 @@ fi
 grep -q 'HEALTHCHECK' docker/Dockerfile && ok "Dockerfile healthcheck" || bad "缺少 healthcheck"
 
 echo "6) 健康检查端点与架构命名一致性"
-# 回归防护：曾误用不存在的 /api/auth/status；真实路由是 /api/auth/user
+# 统一口径：所有探活都打 /api/auth/user。
+# 已登录返回 200，未登录返回 401——401 恰恰证明服务活着，所以健康检查要接受它。
+# /api/auth/status 虽然也存在（恒返回 200），但它不区分登录态，作为口径不如前者，
+# 这里锁死一个端点，避免两套探活逻辑平时一致、升级后悄悄不一致。
 if grep -rq --exclude=verify.sh 'api/auth/status' .; then
-  bad "引用了不存在的端点 /api/auth/status（应为 /api/auth/user）"
+  bad "探活端点不统一（请统一用 /api/auth/user，未登录返回 401 也算健康）"
 else
-  ok "健康检查端点正确（/api/auth/user）"
+  ok "健康检查端点统一（/api/auth/user）"
 fi
 # 发布包名用 x86_64/arm64，包内 bundled-aioncore 目录用 x64/arm64
 grep -q 'linux-${NODE_ARCH}' install.sh && ok "install.sh 用 NODE_ARCH 定位 aioncore" || bad "install.sh 架构命名不一致"

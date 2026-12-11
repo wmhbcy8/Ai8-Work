@@ -1495,5 +1495,42 @@
       "executorHint": "Tasks run on this machine’s agent, so its files, shell and local MCP servers (Xianyu desk, WeChat iLink, etc.) are available.",
       "bothHint": "Stores data and runs tasks — common for a single-machine self-host."
     }
+  },
+  "migration": {
+    "title": "Migration & Backup",
+    "description": "Move history from one machine to another. This is a one-off transfer plus merge, not live sync — and merging only ever appends, so your existing messages are never overwritten.",
+    "notDesktop": "Migration needs direct database access, so it only works in the desktop app. On the Web build use the CLI in docs/ai8/workspace-bundle.md.",
+    "importTitle": "Import from snapshot",
+    "pick": "Choose snapshot file",
+    "repick": "Choose another file",
+    "noFile": "No snapshot selected yet",
+    "reading": "Parsing snapshot…",
+    "apply": "Apply and import on restart",
+    "applying": "Restarting…",
+    "applyFailed": "Failed to apply",
+    "applyHint": "Applying restarts the app immediately and finishes the merge on the next launch, before the database is opened by anything else. The restart exists to avoid writing while another process holds the database.",
+    "refreshMeta": "Also update conversation names and models (local values are kept by default)",
+    "lastResultOk": "Last import finished: {{conversations}} conversations / {{messages}} messages added",
+    "lastResultFail": "Last import failed: {{error}}",
+    "summary": "Snapshot has {{conversations}} conversations / {{messages}} messages; {{local}} conversations already here",
+    "insert": "New conversations",
+    "append": "Messages to append",
+    "identical": "Already present",
+    "sampleTitle": "What this import will change (first 20 conversations)",
+    "sampleNew": "{{count}} new",
+    "sampleAppend": "+{{count}}",
+    "droppedFields": "Cleaned fields: {{fields}} (these are local path references and cannot travel; they will be empty after import)",
+    "exportTitle": "Export this machine's history",
+    "exportHint": "Exporting runs once from the command line (it shares the exact same merge logic as this page). On the old machine, inside the project directory:",
+    "copyCommand": "Copy",
+    "copied": "Command copied",
+    "dbPath": "Current database: {{path}}",
+    "safetyNote": "Safety: merging only appends; it never modifies or deletes existing messages. A corrupted snapshot is rejected as a whole — nothing is written.",
+    "situation": {
+      "import-local": "Target is empty → straight import",
+      "pull-all": "Local is empty → pure pull",
+      "merge": "Both sides have data → merge (append only)",
+      "nothing": "Both sides empty → nothing to do"
+    }
   }
 }

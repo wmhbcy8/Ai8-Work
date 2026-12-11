@@ -1496,5 +1496,42 @@
       "executorHint": "任务在这台机器的 agent 上执行，可以使用它自己的文件、命令行与本地 MCP（闲鱼客服台 / 微信 iLink 等）。",
       "bothHint": "既存数据又执行任务。单机自托管的常见形态。"
     }
+  },
+  "migration": {
+    "title": "迁移与备份",
+    "description": "把一台电脑上的历史搬到另一台。这里做的是「一次性搬运 + 合并」，不是实时同步；合并只增不改，绝不会覆盖你已有的消息。",
+    "notDesktop": "迁移需要读写本地数据库，只能在桌面版里操作。Web 版请用命令行工具 docs/ai8/workspace-bundle.md。",
+    "importTitle": "从快照导入",
+    "pick": "选择快照文件",
+    "repick": "换一个文件",
+    "noFile": "还没有选择快照文件",
+    "reading": "正在解析快照…",
+    "apply": "应用并重启后导入",
+    "applying": "正在重启…",
+    "applyFailed": "应用失败",
+    "applyHint": "点「应用」后会立即重启应用，并在下次启动、数据库被打开之前完成合并。之所以要重启，是为了避免和正在运行的数据库进程抢写。",
+    "refreshMeta": "同时更新会话名称与模型（默认不动本地）",
+    "lastResultOk": "上次导入完成：新增 {{conversations}} 个会话 / {{messages}} 条消息",
+    "lastResultFail": "上次导入失败：{{error}}",
+    "summary": "快照里 {{conversations}} 个会话 / {{messages}} 条消息，本地已有 {{local}} 个会话",
+    "insert": "新增会话",
+    "append": "追加消息",
+    "identical": "已存在",
+    "sampleTitle": "这次会发生的改动（前 20 个会话）",
+    "sampleNew": "新增 {{count}} 条",
+    "sampleAppend": "追加 {{count}} 条",
+    "droppedFields": "已清洗字段：{{fields}}（这些是本机路径引用，无法跨设备保留，导入后归属为空）",
+    "exportTitle": "导出这台电脑的历史",
+    "exportHint": "导出需要在命令行里跑一次（工具和界面用的是同一份合并逻辑）。在旧电脑的项目目录执行：",
+    "copyCommand": "复制命令",
+    "copied": "命令已复制",
+    "dbPath": "当前数据库：{{path}}",
+    "safetyNote": "安全约定：合并只会追加，不会修改或删除已有消息；快照损坏会被整体拒绝，一条都不会写入。",
+    "situation": {
+      "import-local": "目标端为空 → 直接导入",
+      "pull-all": "本地为空 → 纯拉取",
+      "merge": "两端都有数据 → 合并（只追加）",
+      "nothing": "两端都为空 → 无事可做"
+    }
   }
 }

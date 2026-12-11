@@ -835,6 +835,18 @@ const handleAppReady = async (): Promise<void> => {
         const { getDataPath } = await import('./process/utils/utils');
         const { getSystemDir } = await import('./process/utils/initStorage');
         const sysDir = getSystemDir();
+        // 换机迁移：如果上次点了「应用并重启」，就在 aioncore 起来之前把快照合进 SQLite。
+        // 这个位置是刻意的——库由 aioncore 独占，只有它还没启动时写入才安全。
+        // 函数内部全程 try/catch，绝不因为一次迁移把应用卡在启动阶段。
+        try {
+          const { applyPendingWorkspaceImport } = await import('./process/services/workspaceMigration');
+          const migration = applyPendingWorkspaceImport(getDataPath());
+          if (migration) {
+            console.info('[workspace-migration]', migration.ok ? 'imported' : 'failed', migration.insertedConversations ?? 0, migration.insertedMessages ?? 0, migration.error ?? '');
+          }
+        } catch (error) {
+          console.warn('[workspace-migration] skipped', error);
+        }
         return backendManager.start(
           getDataPath(),
           sysDir.logDir,

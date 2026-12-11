@@ -16,6 +16,7 @@ import {
   Speed,
   System,
   Toolkit,
+  Transfer,
 } from '@icon-park/react';
 import classNames from 'classnames';
 import React, { useMemo } from 'react';
@@ -33,6 +34,7 @@ export const BUILTIN_TAB_IDS = [
   'appearance',
   'webui',
   'server',
+  'migration',
   'pet',
   'system',
   'archived',
@@ -117,6 +119,12 @@ const SettingsSider: React.FC<{ collapsed?: boolean; tooltipEnabled?: boolean }>
         label: t('settings.server.title', { defaultValue: 'Servers' }),
         icon: <LinkCloud />,
         path: 'server',
+      },
+      migration: {
+        id: 'migration',
+        label: t('settings.migration.title', { defaultValue: 'Migration' }),
+        icon: <Transfer />,
+        path: 'migration',
       },
       pet: { id: 'pet', label: t('pet.desktopPet'), icon: <Cat />, path: 'pet' },
       system: { id: 'system', label: t('settings.system'), icon: <System />, path: 'system' },

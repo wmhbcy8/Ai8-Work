@@ -1746,6 +1746,83 @@ export const remoteServer = {
 };
 
 // ---------------------------------------------------------------------------
+// Workspace migration — 换机迁移（S5b′，文件版向导）
+//
+// 为什么走 IPC 而不是 HTTP：aioncore 没有 sync/export 接口，这一步要直接操作
+// SQLite；而写库必须发生在 aioncore 启动之前，只能在主进程里做。
+// 详见 process/services/workspaceMigration.ts 头部注释。
+// ---------------------------------------------------------------------------
+
+export type TWorkspaceSituation = 'import-local' | 'pull-all' | 'merge' | 'nothing';
+
+export interface IWorkspaceImportSample {
+  id: string;
+  name: string;
+  action: 'insert' | 'append-messages' | 'identical' | 'merge-metadata';
+  incomingMessages: number;
+  appendMessages: number;
+}
+
+export interface IWorkspaceImportPlan {
+  ok: true;
+  file: string;
+  dbPath: string;
+  userId: string;
+  username?: string | null;
+  situation: TWorkspaceSituation;
+  localConversations: number;
+  totalConversations: number;
+  totalMessages: number;
+  conversationsToInsert: number;
+  messagesToAppend: number;
+  identical: number;
+  exportedAt?: string;
+  sourceApp?: string;
+  droppedFields: string[];
+  sample: IWorkspaceImportSample[];
+}
+
+export interface IWorkspaceFailure {
+  ok: false;
+  error: string;
+}
+
+export type TWorkspaceImportPlanResult = IWorkspaceImportPlan | IWorkspaceFailure;
+
+export interface IWorkspaceImportApplyParams {
+  filePath: string;
+  userId: string;
+  refreshMeta?: boolean;
+}
+
+export interface IWorkspacePickResult {
+  canceled: boolean;
+  filePath?: string;
+}
+
+export interface IWorkspaceImportResultSummary {
+  ok: boolean;
+  at: string;
+  file: string;
+  dbPath?: string;
+  userId?: string;
+  insertedConversations?: number;
+  insertedMessages?: number;
+  error?: string;
+}
+
+export const workspaceMigration = {
+  /** 选一个快照文件（.json） */
+  pickFile: bridge.buildProvider<IWorkspacePickResult, void>('workspace-migration.pick-file'),
+  /** 只读预览：这份快照合进来会发生什么 */
+  plan: bridge.buildProvider<TWorkspaceImportPlanResult, { filePath: string; user?: string }>('workspace-migration.plan'),
+  /** 记下待办导入并重启应用（真正的写入发生在下次启动、aioncore 启动之前） */
+  apply: bridge.buildProvider<IWorkspaceFailure | { ok: true }, IWorkspaceImportApplyParams>('workspace-migration.apply'),
+  /** 取走上次启动的导入结果（读一次就删） */
+  lastResult: bridge.buildProvider<IWorkspaceImportResultSummary | null, void>('workspace-migration.last-result'),
+};
+
+// ---------------------------------------------------------------------------
 // Cron — routed to /api/cron/*
 // ---------------------------------------------------------------------------
 

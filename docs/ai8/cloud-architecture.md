@@ -380,6 +380,33 @@ UI：未登录显示人形图标 + "登录"，已登录显示头像 + 名字（�
 S5b 只是把「文件搬运」换成「HTTP 分页搬运」，并要求 aioncore 提供
 `GET /api/sync/state`、`POST /api/sync/import|export`。
 
+#### 13.7.1 图形入口：迁移向导（S5b′）
+
+CLI 之后补了设置页「迁移与备份」，让不想开终端的人也能用：
+
+| 步骤 | 位置 | 是否写库 |
+|---|---|---|
+| 1. 选快照文件 | 设置 → 迁移与备份 → 选择快照 | ❌ 纯读 |
+| 2. 三态预览 | 同一页，显示情况/新增/追加/样例 | ❌ 纯读 |
+| 3. 应用 | 点「应用并重启后导入」 | ❌ 只写一条待办 |
+| 4. 真正合并 | 下次启动、**aioncore 启动之前** | ✅ 纯追加 |
+
+第 4 步的位置是刻意的：数据库由 aioncore 进程独占，主进程虽然也能用 `node:sqlite`
+写进去（WAL 允许多进程），但 aioncore 的缓存不会失效，界面上看不到新数据，还可能被
+它回写覆盖。与其赌缓存行为，不如把写入挪到「库里没有别人」的那一瞬间——
+`index.ts` 的 `startBackend()` 里、`backendManager.start()` 之前。
+启动钩子全程 try/catch：**一次迁移的失败绝不能把应用卡在启动阶段**。
+
+三层代码分工（同一条链路，只有一份实现）：
+
+```
+mergePlanCore.mjs   纯决策（三态判定 / 幂等追加 / 字段清洗）   ← 可穷举测试
+bundleIO.mjs        决策 → SQLite（读快照、读索引、纯追加写入）
+sqliteDriver.mjs    用哪个驱动开库（node:sqlite / bun / better-sqlite3 / sqlite3 CLI）
+  ├─ scripts/ai8/workspace-bundle.mjs      CLI 外壳
+  └─ process/services/workspaceMigration.ts 桌面端外壳（IPC）
+```
+
 ---
 
 ## 13.5 实现进度（随代码更新）
@@ -393,6 +420,7 @@ S5b 只是把「文件搬运」换成「HTTP 分页搬运」，并要求 aioncor
 | S4b | 角色模型：区分「数据中心」与「执行节点」 | ✅ 完成 | 设置 → 服务器 → 用途 |
 | S4c | 数据中心统一派活到各 PC（入站 agent + 任务队列） | ⏳ 待上游协议 | — |
 | S5a | 工作区快照导出/导入（三态判定 + 幂等合并） | ✅ 完成 | [`workspace-bundle.md`](./workspace-bundle.md) / `scripts/ai8/workspace-bundle.mjs` |
+| S5b′ | 图形化迁移向导：选快照 → 三态预览 → 重启前合并 | ✅ 完成 | 设置 → 迁移与备份 |
 | S5b | 首登自动同步向导（需要服务端 import/export API） | ⏳ 待上游 API | — |
 | S6 | 同步引擎（消息增量 / 配置 LWW / 附件内容寻址） | ⏳ 待做 | — |
 | S7 | 记忆服务（分层 + 闸门 + 检索 MCP） | ⏳ 待做 | — |
