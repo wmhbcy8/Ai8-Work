@@ -16,7 +16,7 @@ import {
   type BundleConversation,
   type LocalConversationIndex,
   type WorkspaceBundle,
-} from './mergePlan';
+} from '@/common/workspaceBundle/mergePlan';
 
 const msg = (id: string, conversationId: string, createdAt: number) => ({
   id,

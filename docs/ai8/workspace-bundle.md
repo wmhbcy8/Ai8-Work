@@ -257,9 +257,10 @@ bash scripts/ai8/test-workspace-bundle.sh
 npx vitest run packages/desktop/src/common/workspaceBundle/mergePlan.test.ts
 ```
 
-两份测试都已经写进 CI 配置，但因为推送 token 缺 `workflow` scope，暂时以
-`scripts/ai8/ci/workspace-bundle-checks.yml.disabled` 的形式存放，启用方式见文件头部注释
-（`gh auth refresh -s workflow` 后 `git mv` 到 `.github/workflows/`）。
+两份测试都已经进 CI：
+`.github/workflows/workspace-bundle-checks.yml`（Node 22 + `sqlite3` 跑 62 项断言，
+再用 bun 拉起 vitest 跑 18 项决策单测）。改动 `scripts/ai8/**` 或
+`packages/desktop/src/common/workspaceBundle/**` 会自动触发。
 
 ---
 

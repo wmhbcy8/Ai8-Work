@@ -1,0 +1,72 @@
+name: workspace-bundle-checks
+
+# 换机迁移（S5a / S5b′）的合并逻辑自测。
+#
+# 为什么值得单独一个 job：合并逻辑决定「会不会弄丢用户的历史」，
+# 一旦回归就是数据损失，靠人工点界面是发现不了的。这个测试用 sqlite3
+# 造两张同构小表，在临时目录里跑完整往返，不碰任何真实数据。
+#
+# 两个刻意的选择：
+# 1. **装 Node 22**。node:sqlite 从 22.5 才有，runner 自带的 Node 20 会一路
+#    降级到 sqlite3 命令行（能跑，但测不到首选驱动）。同时脚本里还有一节
+#    用 --driver cli 显式测兜底路径，两条路都覆盖。
+# 2. **用 bun 装依赖**。仓库用 bun.lock + bun install --frozen-lockfile，
+#    vitest 也由 bunx 拉起，跟 pr-checks.yml 保持一致。
+
+on:
+  push:
+    branches: [master, develop]
+    paths:
+      - 'scripts/ai8/**'
+      - 'packages/desktop/src/common/workspaceBundle/**'
+      - 'tests/unit/workspaceBundle/**'
+      - '.github/workflows/workspace-bundle-checks.yml'
+  pull_request:
+    paths:
+      - 'scripts/ai8/**'
+      - 'packages/desktop/src/common/workspaceBundle/**'
+      - 'tests/unit/workspaceBundle/**'
+      - '.github/workflows/workspace-bundle-checks.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workspace-bundle-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    name: 快照合并自测
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # 22.5+ 才有 node:sqlite，测试会优先走这个驱动
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Shell 语法
+        run: bash -n scripts/ai8/test-workspace-bundle.sh
+
+      - name: 依赖与运行时
+        run: |
+          echo "node $(node --version)"
+          sqlite3 --version
+          node -e "require('node:sqlite'); console.log('node:sqlite OK')"
+
+      - name: 导出 / 合并 / 幂等 / 坏文件 / 驱动兜底（62 项断言）
+        run: bash scripts/ai8/test-workspace-bundle.sh
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: 安装依赖
+        run: bun install --frozen-lockfile
+
+      - name: 决策层单测（18 项断言）
+        run: bunx vitest run tests/unit/workspaceBundle/mergePlan.test.ts
