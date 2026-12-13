@@ -251,3 +251,8 @@ temp/
 /scripts/_grep-*
 /scripts/_scan-*
 /scripts/_ocr*
+
+# 桌面端源码目录里只放 .ts/.tsx/.mjs。tsc 一旦用错 outDir 就会把 .js 吐回源码目录，
+# 这种构建产物混进提交非常隐蔽（它和被编译的 .ts 同名，git 会当新文件加进去），
+# 所以在 .gitignore 这一层直接挡掉。需要保留的 .mjs 不受影响。
+/packages/desktop/src/**/*.js
