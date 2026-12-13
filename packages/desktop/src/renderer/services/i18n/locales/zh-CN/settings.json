@@ -1533,5 +1533,71 @@
       "merge": "两端都有数据 → 合并（只追加）",
       "nothing": "两端都为空 → 无事可做"
     }
+  },
+  "environment": {
+    "title": "执行环境",
+    "description": "决定任务在哪儿跑。可以只是这台电脑，也可以是一台开着 AI8 的远程设备 —— 派过去之后用的是那台机器的模型、MCP 和本地文件。",
+    "desktopOnly": "多端协作需要在桌面端设置。",
+    "copy": "复制",
+    "hub": {
+      "title": "调度中心",
+      "description": "在这台电脑上开一个端口，让其它 AI8 主动连过来注册成设备。不需要公网 IP，也不用在对方机器上开任何端口。",
+      "name": "调度中心名称",
+      "port": "端口",
+      "started": "调度中心已启动",
+      "notRunning": "调度中心还没启动",
+      "createCode": "生成配对码",
+      "codeHint": "把配对码和下面的地址一起给对方，5 分钟内有效。",
+      "lanUrls": "局域网地址",
+      "noLanUrl": "没有探测到局域网地址，请检查网络。",
+      "devices": "已注册设备",
+      "noDevice": "还没有设备接入。",
+      "revokeConfirm": "解绑后这台设备需要重新配对才能接入，确定吗？"
+    },
+    "agent": {
+      "title": "允许被远程调度",
+      "description": "开启后本机会主动连接到指定的调度中心。任务在这台电脑上执行，用的是本机的模型和 MCP。",
+      "hubUrl": "调度中心地址",
+      "deviceName": "本机设备名",
+      "pairingCode": "配对码",
+      "pairingCodePlaceholder": "输入对方生成的 8 位配对码",
+      "save": "保存并连接",
+      "connected": "已连接",
+      "disconnected": "未连接"
+    },
+    "list": {
+      "title": "执行环境列表",
+      "description": "对话里选好环境后，任务会被送到对应位置运行。",
+      "empty": "还没有可用环境"
+    },
+    "kind": {
+      "local": "本机",
+      "device": "远程设备"
+    },
+    "status": {
+      "ready": "在线",
+      "pending": "握手中",
+      "disconnected": "已断开",
+      "unknown": "未连接"
+    },
+    "approval": {
+      "title": "等待你确认",
+      "description": "远程任务遇到了需要人工批准的操作。5 分钟内不处理会按拒绝处理。",
+      "timeoutHint": "超时视为拒绝。没人看着的远程任务不会自动放行。"
+    },
+    "tasks": {
+      "title": "任务",
+      "description": "派发到远程设备的任务和它们的进度。",
+      "empty": "还没有派发过任务"
+    },
+    "taskStatus": {
+      "queued": "排队中",
+      "dispatched": "已发送",
+      "running": "执行中",
+      "awaiting-approval": "等待确认",
+      "done": "已完成",
+      "failed": "失败",
+      "cancelled": "已取消"
+    }
   }
 }

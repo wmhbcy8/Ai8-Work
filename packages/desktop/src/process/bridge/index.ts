@@ -15,6 +15,7 @@ import { initThemeBridge } from './themeBridge';
 import { initKnowledgeBaseBridge } from './knowledgeBaseBridge';
 import { initRemoteServerBridge } from './remoteServerBridge';
 import { initWorkspaceMigrationBridge } from './workspaceMigrationBridge';
+import { initAi8EnvironmentBridge } from './ai8EnvironmentBridge';
 
 export type BridgeDependencies = Record<string, never>;
 
@@ -30,9 +31,11 @@ export function initAllBridges(_deps: BridgeDependencies = {}): void {
   initKnowledgeBaseBridge();
   initRemoteServerBridge();
   initWorkspaceMigrationBridge();
+  initAi8EnvironmentBridge();
 }
 
 export {
+  initAi8EnvironmentBridge,
   initApplicationBridge,
   initDialogBridge,
   initKnowledgeBaseBridge,

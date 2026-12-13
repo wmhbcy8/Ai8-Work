@@ -234,6 +234,7 @@ curl -fsSL https://raw.githubusercontent.com/wmhbcy8/Ai8-Work/master/deploy/self
 - **状态一眼可见** — 侧栏底部显示当前服务器与连接状态，探活失败会明确提示
 - **谁执行你说了算** — 服务器档案可标记为「数据中心 / 执行节点 / 两者」；任务始终在**执行节点那台电脑**上跑，本地 MCP、本地文件照用，服务器只负责存
 - **还没上服务器也能搬** — 换机迁移工具 `node scripts/ai8/workspace-bundle.mjs export --out ai8.json`：导出快照 → 预演合并计划 → 幂等合并（只增不改不删），见 **[docs/ai8/workspace-bundle.md](./docs/ai8/workspace-bundle.md)**；不想开终端的话，设置 → **迁移与备份** 里有图形向导
+- **多台 AI8 并联，任务指哪打哪** — 一台开「调度中心」，其它机器填个配对码就接进来。任务派到指定电脑上跑，用的是**那台机器**的模型、MCP 和本地文件，这边实时看进度、批确认。执行端主动外连，**不用开公网端口、不用公网 IP**。8 位一次性配对码 5 分钟过期，凭证只存哈希，需要人工确认的操作超时即拒。设置 → **执行环境**，详见 **[docs/ai8/multi-device-architecture.md](./docs/ai8/multi-device-architecture.md)**
 
 部署文档（含宝塔图解步骤、群晖、备份、升级、排障）见 **[deploy/selfhost/README.md](./deploy/selfhost/README.md)**。
 架构与同步设计见 **[docs/ai8/cloud-architecture.md](./docs/ai8/cloud-architecture.md)**。

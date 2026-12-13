@@ -34,6 +34,7 @@ export const BUILTIN_TAB_IDS = [
   'appearance',
   'webui',
   'server',
+  'environment',
   'migration',
   'pet',
   'system',
@@ -119,6 +120,12 @@ const SettingsSider: React.FC<{ collapsed?: boolean; tooltipEnabled?: boolean }>
         label: t('settings.server.title', { defaultValue: 'Servers' }),
         icon: <LinkCloud />,
         path: 'server',
+      },
+      environment: {
+        id: 'environment',
+        label: t('settings.environment.title', { defaultValue: 'Execution' }),
+        icon: <Computer />,
+        path: 'environment',
       },
       migration: {
         id: 'migration',

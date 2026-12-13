@@ -20,6 +20,7 @@ const SystemSettings = React.lazy(() => import('@renderer/pages/settings/SystemS
 const WebuiSettings = React.lazy(() => import('@renderer/pages/settings/WebuiSettings'));
 const ServerSettings = React.lazy(() => import('@renderer/pages/settings/ServerSettings'));
 const MigrationSettings = React.lazy(() => import('@renderer/pages/settings/MigrationSettings'));
+const EnvironmentSettings = React.lazy(() => import('@renderer/pages/settings/EnvironmentSettings'));
 const PetSettings = React.lazy(() => import('@renderer/pages/settings/PetSettings'));
 const ArchivedSettings = React.lazy(() => import('@renderer/pages/settings/ArchivedSettings'));
 const ExtensionSettingsPage = React.lazy(() => import('@renderer/pages/settings/ExtensionSettingsPage'));
@@ -111,6 +112,7 @@ const PanelRoute: React.FC<{ layout: React.ReactElement }> = ({ layout }) => {
           <Route path='/settings/display' element={<Navigate to='/settings/appearance' replace />} />
           <Route path='/settings/webui' element={withRouteFallback(WebuiSettings)} />
           <Route path='/settings/server' element={withRouteFallback(ServerSettings)} />
+          <Route path='/settings/environment' element={withRouteFallback(EnvironmentSettings)} />
           <Route path='/settings/migration' element={withRouteFallback(MigrationSettings)} />
           <Route path='/settings/pet' element={withRouteFallback(PetSettings)} />
           <Route path='/settings/archived' element={withRouteFallback(ArchivedSettings)} />

@@ -109,6 +109,7 @@ import type { AgentMetadata } from '@/renderer/utils/model/agentTypes';
 import type { Theme } from '@/common/theme/types';
 import type { AttachFolderRequest, ProjectDetailDto, ProjectEntryDto } from '@/common/types/project';
 import type { ChatFileRef, ContentEncoding } from '@/common/types/chatFile';
+import type * as Ai8 from '@/common/ai8hub/types';
 import type { ProtocolDetectionRequest, ProtocolDetectionResponse } from '../utils/protocolDetector';
 import {
   buildCreateConversationBody,
@@ -1743,6 +1744,67 @@ export const remoteServer = {
   open: bridge.buildProvider<IRemoteServerOpenResult, IRemoteServerOpenParams>('remote-server.open'),
   close: bridge.buildProvider<void, { profileId: string }>('remote-server.close'),
   list: bridge.buildProvider<Array<{ profileId: string; url: string }>, void>('remote-server.list'),
+};
+
+// ---------------------------------------------------------------------------
+// AI8 多端协作（S6）— 执行环境 / 调度中心 / 设备 / 派单
+//
+// 这三件事以前都没有：
+//   1. 执行环境（Environment）—— 「在哪儿跑」是一个可命名、可查状态的对象
+//   2. 调度中心（hub）—— 本机开一个端口，别的 AI8 主动外连注册成设备
+//   3. 派单（dispatch）—— 把任务发给指定设备，在那边跑，这边看进度
+//
+// 走 IPC 而不是 HTTP：这套是**本机能力**（开端口、连出去、存凭证），
+// 不属于 aioncore 的会话数据，放 HTTP 层反而要多做一层鉴权。
+// ---------------------------------------------------------------------------
+
+/** 总览一次拿全：hub 状态、本机作为执行端的状态、环境列表、任务列表。 */
+export interface IAi8Overview {
+  hub: Ai8.IHubView;
+  agent: Ai8.IAgentView;
+  environments: Ai8.IEnvironmentView[];
+  devices: Ai8.IDeviceView[];
+  pairingCodes: Ai8.IPairingCodeView[];
+  tasks: Ai8.IDispatchTask[];
+}
+
+export interface IAi8DispatchResult {
+  ok: boolean;
+  error?: string;
+  task?: Ai8.IDispatchTask;
+}
+
+export const ai8Environment = {
+  /** 拉全量快照。渲染层靠这个 + changed 事件做刷新，不做增量同步。 */
+  overview: bridge.buildProvider<IAi8Overview, void>('ai8-environment.overview'),
+  changed: bridge.buildEmitter<void>('ai8-environment.changed'),
+
+  startHub: bridge.buildProvider<Ai8.IHubView, { port?: number; name?: string; publicUrl?: string } | undefined>(
+    'ai8-environment.start-hub'
+  ),
+  stopHub: bridge.buildProvider<Ai8.IHubView, void>('ai8-environment.stop-hub'),
+  createPairingCode: bridge.buildProvider<Ai8.IPairingCodeView | null, void>('ai8-environment.create-pairing-code'),
+  revokeDevice: bridge.buildProvider<boolean, { deviceId: string }>('ai8-environment.revoke-device'),
+
+  configureAgent: bridge.buildProvider<
+    Ai8.IAgentView,
+    { enabled: boolean; hubUrl?: string; deviceName?: string; pairingCode?: string }
+  >('ai8-environment.configure-agent'),
+
+  dispatch: bridge.buildProvider<IAi8DispatchResult, Ai8.IDispatchParams>('ai8-environment.dispatch'),
+  cancelTask: bridge.buildProvider<boolean, { taskId: string }>('ai8-environment.cancel-task'),
+  listApprovals: bridge.buildProvider<Ai8.IApprovalRequest[], void>('ai8-environment.list-approvals'),
+  decideApproval: bridge.buildProvider<boolean, { approvalId: string; outcome: string }>(
+    'ai8-environment.decide-approval'
+  ),
+
+  bindConversation: bridge.buildProvider<void, { conversationId: string; environmentId: string }>(
+    'ai8-environment.bind-conversation'
+  ),
+  getBinding: bridge.buildProvider<string | undefined, { conversationId: string }>(
+    'ai8-environment.get-binding'
+  ),
+  clearBinding: bridge.buildProvider<void, { conversationId: string }>('ai8-environment.clear-binding'),
 };
 
 // ---------------------------------------------------------------------------

@@ -1532,5 +1532,71 @@
       "merge": "Both sides have data → merge (append only)",
       "nothing": "Both sides empty → nothing to do"
     }
+  },
+  "environment": {
+    "title": "Execution",
+    "description": "Decides where a task runs. It can be this computer, or a remote device with AI8 running — once dispatched, that machine's models, MCP servers and local files are used.",
+    "desktopOnly": "Multi-device collaboration is configured on the desktop app.",
+    "copy": "Copy",
+    "hub": {
+      "title": "Coordinator",
+      "description": "Opens a port on this computer so other AI8 instances can dial in and register as devices. No public IP needed, and no inbound port on their side.",
+      "name": "Coordinator name",
+      "port": "Port",
+      "started": "Coordinator started",
+      "notRunning": "Coordinator is not running",
+      "createCode": "Create pairing code",
+      "codeHint": "Give the code together with the address below. Valid for 5 minutes.",
+      "lanUrls": "LAN addresses",
+      "noLanUrl": "No LAN address detected — check your network.",
+      "devices": "Registered devices",
+      "noDevice": "No device has joined yet.",
+      "revokeConfirm": "The device will have to pair again to rejoin. Continue?"
+    },
+    "agent": {
+      "title": "Allow remote dispatch",
+      "description": "When on, this machine dials out to the coordinator you specify. Tasks run here, with this machine's models and MCP servers.",
+      "hubUrl": "Coordinator address",
+      "deviceName": "This device's name",
+      "pairingCode": "Pairing code",
+      "pairingCodePlaceholder": "Enter the 8-character pairing code",
+      "save": "Save and connect",
+      "connected": "Connected",
+      "disconnected": "Disconnected"
+    },
+    "list": {
+      "title": "Execution environments",
+      "description": "Pick an environment in a conversation and the task is sent there.",
+      "empty": "No environment available yet"
+    },
+    "kind": {
+      "local": "This machine",
+      "device": "Remote device"
+    },
+    "status": {
+      "ready": "Online",
+      "pending": "Handshaking",
+      "disconnected": "Disconnected",
+      "unknown": "Never connected"
+    },
+    "approval": {
+      "title": "Waiting for your approval",
+      "description": "A remote task hit an action that needs human approval. If nothing happens within 5 minutes it is treated as denied.",
+      "timeoutHint": "Timeout counts as denial. Unattended remote tasks are never auto-approved."
+    },
+    "tasks": {
+      "title": "Tasks",
+      "description": "Tasks dispatched to remote devices, with their progress.",
+      "empty": "No task dispatched yet"
+    },
+    "taskStatus": {
+      "queued": "Queued",
+      "dispatched": "Sent",
+      "running": "Running",
+      "awaiting-approval": "Awaiting approval",
+      "done": "Done",
+      "failed": "Failed",
+      "cancelled": "Cancelled"
+    }
   }
 }

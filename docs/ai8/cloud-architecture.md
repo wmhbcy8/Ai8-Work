@@ -422,6 +422,7 @@ sqliteDriver.mjs    用哪个驱动开库（node:sqlite / bun / better-sqlite3 /
 | S5a | 工作区快照导出/导入（三态判定 + 幂等合并） | ✅ 完成 | [`workspace-bundle.md`](./workspace-bundle.md) / `scripts/ai8/workspace-bundle.mjs` |
 | S5b′ | 图形化迁移向导：选快照 → 三态预览 → 重启前合并 | ✅ 完成 | 设置 → 迁移与备份 |
 | S5b | 首登自动同步向导（需要服务端 import/export API） | ⏳ 待上游 API | — |
+| S6 | 多端协作：执行环境 / 调度中心 / 设备注册 / 派单 / 远程审批 | ✅ 完成（S6-i、S6-j、S6-k 待做） | [`multi-device-architecture.md`](./multi-device-architecture.md) |
 | S6 | 同步引擎（消息增量 / 配置 LWW / 附件内容寻址） | ⏳ 待做 | — |
 | S7 | 记忆服务（分层 + 闸门 + 检索 MCP） | ⏳ 待做 | — |
 
