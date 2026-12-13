@@ -96,10 +96,7 @@ describe('listServerEntries', () => {
   });
 
   it('上次走外网则优先外网', () => {
-    expect(listServerEntries(mk({ preferredEntry: 'external' })).map((e) => e.kind)).toEqual([
-      'external',
-      'internal',
-    ]);
+    expect(listServerEntries(mk({ preferredEntry: 'external' })).map((e) => e.kind)).toEqual(['external', 'internal']);
   });
 
   it('只有外网时只剩一项', () => {
@@ -177,11 +174,7 @@ describe('validateProfileDraft', () => {
 
   it('编辑自身时不与自己的地址冲突', () => {
     const existing = [mk()];
-    const r = validateProfileDraft(
-      { name: 'NAS 改名', internalUrl: 'http://192.168.1.10:25808' },
-      existing,
-      'srv_a'
-    );
+    const r = validateProfileDraft({ name: 'NAS 改名', internalUrl: 'http://192.168.1.10:25808' }, existing, 'srv_a');
     expect(r.ok).toBe(true);
   });
 });
@@ -221,14 +214,18 @@ describe('parseProfiles', () => {
 
   it('保留 preferredEntry 与 lastConnectedAt', () => {
     const parsed = parseProfiles(
-      JSON.stringify([{ id: 'a', name: 'n', externalUrl: 'https://a.com', preferredEntry: 'external', lastConnectedAt: 99 }])
+      JSON.stringify([
+        { id: 'a', name: 'n', externalUrl: 'https://a.com', preferredEntry: 'external', lastConnectedAt: 99 },
+      ])
     );
     expect(parsed[0].preferredEntry).toBe('external');
     expect(parsed[0].lastConnectedAt).toBe(99);
   });
 
   it('preferredEntry 非法值被丢弃', () => {
-    const parsed = parseProfiles(JSON.stringify([{ id: 'a', name: 'n', externalUrl: 'https://a.com', preferredEntry: 'weird' }]));
+    const parsed = parseProfiles(
+      JSON.stringify([{ id: 'a', name: 'n', externalUrl: 'https://a.com', preferredEntry: 'weird' }])
+    );
     expect(parsed[0].preferredEntry).toBeUndefined();
   });
 });

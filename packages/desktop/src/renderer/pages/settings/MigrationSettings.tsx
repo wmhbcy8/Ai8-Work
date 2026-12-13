@@ -5,7 +5,11 @@
  */
 
 import { ipcBridge } from '@/common';
-import type { IWorkspaceImportPlan, IWorkspaceImportResultSummary, TWorkspaceImportPlanResult } from '@/common/adapter/ipcBridge';
+import type {
+  IWorkspaceImportPlan,
+  IWorkspaceImportResultSummary,
+  TWorkspaceImportPlanResult,
+} from '@/common/adapter/ipcBridge';
 import { Alert, Button, Checkbox, Empty, Message, Spin, Tag } from '@arco-design/web-react';
 import { Copy, Download, FileText, Upload } from '@icon-park/react';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -133,7 +137,10 @@ const MigrationSettings: React.FC = () => {
           </div>
           <div className='max-h-220px overflow-y-auto'>
             {value.sample.map((item) => (
-              <div key={item.id} className='flex items-center gap-8px px-12px py-8px text-12px border-b border-[color:var(--border-base)] last:border-b-0'>
+              <div
+                key={item.id}
+                className='flex items-center gap-8px px-12px py-8px text-12px border-b border-[color:var(--border-base)] last:border-b-0'
+              >
                 <span className='shrink-0 text-t-tertiary'>{item.action === 'insert' ? '+' : '~'}</span>
                 <span className='truncate flex-1'>{item.name}</span>
                 <span className='shrink-0 text-t-tertiary'>
@@ -153,7 +160,13 @@ const MigrationSettings: React.FC = () => {
         </Checkbox>
         <div className='text-12px text-t-tertiary leading-relaxed'>{t('settings.migration.applyHint')}</div>
         <div className='flex items-center gap-8px'>
-          <Button type='primary' loading={applying} disabled={!canApply(value)} icon={<Download theme='outline' size='16' />} onClick={handleApply}>
+          <Button
+            type='primary'
+            loading={applying}
+            disabled={!canApply(value)}
+            icon={<Download theme='outline' size='16' />}
+            onClick={handleApply}
+          >
             {applying ? t('settings.migration.applying') : t('settings.migration.apply')}
           </Button>
           <Button onClick={handlePick} disabled={applying}>
@@ -200,7 +213,13 @@ const MigrationSettings: React.FC = () => {
             <div className='py-16px'>
               <Empty description={t('settings.migration.noFile')} />
               <div className='text-center mt-8px'>
-                <Button type='primary' loading={picking} disabled={!isDesktop} icon={<Upload theme='outline' size='16' />} onClick={handlePick}>
+                <Button
+                  type='primary'
+                  loading={picking}
+                  disabled={!isDesktop}
+                  icon={<Upload theme='outline' size='16' />}
+                  onClick={handlePick}
+                >
                   {t('settings.migration.pick')}
                 </Button>
               </div>
@@ -219,7 +238,9 @@ const MigrationSettings: React.FC = () => {
           </div>
           <div className='text-13px text-t-secondary leading-relaxed'>{t('settings.migration.exportHint')}</div>
           <div className='flex items-center gap-8px rounded-8px bg-fill-1 px-12px py-8px'>
-            <code className='text-12px font-mono flex-1 break-all'>node scripts/ai8/workspace-bundle.mjs export --out ai8.json</code>
+            <code className='text-12px font-mono flex-1 break-all'>
+              node scripts/ai8/workspace-bundle.mjs export --out ai8.json
+            </code>
             <Button size='mini' icon={<Copy theme='outline' size='14' />} onClick={handleCopy}>
               {t('settings.migration.copyCommand')}
             </Button>
@@ -234,7 +255,8 @@ const MigrationSettings: React.FC = () => {
 
         {picking && (
           <div className='text-center py-8px'>
-            <Spin size={16} /> <span className='text-12px text-t-tertiary ml-6px'>{t('settings.migration.reading')}</span>
+            <Spin size={16} />{' '}
+            <span className='text-12px text-t-tertiary ml-6px'>{t('settings.migration.reading')}</span>
           </div>
         )}
       </div>

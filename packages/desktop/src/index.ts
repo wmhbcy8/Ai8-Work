@@ -842,7 +842,13 @@ const handleAppReady = async (): Promise<void> => {
           const { applyPendingWorkspaceImport } = await import('./process/services/workspaceMigration');
           const migration = applyPendingWorkspaceImport(getDataPath());
           if (migration) {
-            console.info('[workspace-migration]', migration.ok ? 'imported' : 'failed', migration.insertedConversations ?? 0, migration.insertedMessages ?? 0, migration.error ?? '');
+            console.info(
+              '[workspace-migration]',
+              migration.ok ? 'imported' : 'failed',
+              migration.insertedConversations ?? 0,
+              migration.insertedMessages ?? 0,
+              migration.error ?? ''
+            );
           }
         } catch (error) {
           console.warn('[workspace-migration] skipped', error);

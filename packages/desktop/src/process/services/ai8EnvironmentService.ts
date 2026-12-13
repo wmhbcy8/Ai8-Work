@@ -189,7 +189,8 @@ class Ai8EnvironmentService {
         capabilities: device.capabilities,
         createdAt: device.pairedAt,
         updatedAt: device.lastSeenAt,
-        note: device.note ?? (device.online ? `在线${device.busy > 0 ? `，正在跑 ${device.busy} 个任务` : ''}` : undefined),
+        note:
+          device.note ?? (device.online ? `在线${device.busy > 0 ? `，正在跑 ${device.busy} 个任务` : ''}` : undefined),
       });
     }
 
@@ -268,12 +269,7 @@ class Ai8EnvironmentService {
   // 执行端（agent）
   // -------------------------------------------------------------------------
 
-  configureAgent(params: {
-    enabled: boolean;
-    hubUrl?: string;
-    deviceName?: string;
-    pairingCode?: string;
-  }): IAgentView {
+  configureAgent(params: { enabled: boolean; hubUrl?: string; deviceName?: string; pairingCode?: string }): IAgentView {
     if (!this.agent) {
       this.agent = new AgentHost({ dataDir: this.dataDir });
     }

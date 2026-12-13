@@ -213,7 +213,10 @@ export function readLocalIndex(db, userId, incomingConversationIds) {
   for (const group of chunk(incomingConversationIds, PARAM_CHUNK)) {
     if (group.length === 0) continue;
     const placeholders = group.map(() => '?').join(',');
-    for (const row of db.all(`SELECT conversation_id, id FROM messages WHERE conversation_id IN (${placeholders})`, group)) {
+    for (const row of db.all(
+      `SELECT conversation_id, id FROM messages WHERE conversation_id IN (${placeholders})`,
+      group
+    )) {
       if (!messages[row.conversation_id]) messages[row.conversation_id] = new Set();
       messages[row.conversation_id].add(row.id);
     }

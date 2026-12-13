@@ -1801,9 +1801,7 @@ export const ai8Environment = {
   bindConversation: bridge.buildProvider<void, { conversationId: string; environmentId: string }>(
     'ai8-environment.bind-conversation'
   ),
-  getBinding: bridge.buildProvider<string | undefined, { conversationId: string }>(
-    'ai8-environment.get-binding'
-  ),
+  getBinding: bridge.buildProvider<string | undefined, { conversationId: string }>('ai8-environment.get-binding'),
   clearBinding: bridge.buildProvider<void, { conversationId: string }>('ai8-environment.clear-binding'),
 };
 
@@ -1877,9 +1875,13 @@ export const workspaceMigration = {
   /** 选一个快照文件（.json） */
   pickFile: bridge.buildProvider<IWorkspacePickResult, void>('workspace-migration.pick-file'),
   /** 只读预览：这份快照合进来会发生什么 */
-  plan: bridge.buildProvider<TWorkspaceImportPlanResult, { filePath: string; user?: string }>('workspace-migration.plan'),
+  plan: bridge.buildProvider<TWorkspaceImportPlanResult, { filePath: string; user?: string }>(
+    'workspace-migration.plan'
+  ),
   /** 记下待办导入并重启应用（真正的写入发生在下次启动、aioncore 启动之前） */
-  apply: bridge.buildProvider<IWorkspaceFailure | { ok: true }, IWorkspaceImportApplyParams>('workspace-migration.apply'),
+  apply: bridge.buildProvider<IWorkspaceFailure | { ok: true }, IWorkspaceImportApplyParams>(
+    'workspace-migration.apply'
+  ),
   /** 取走上次启动的导入结果（读一次就删） */
   lastResult: bridge.buildProvider<IWorkspaceImportResultSummary | null, void>('workspace-migration.last-result'),
 };

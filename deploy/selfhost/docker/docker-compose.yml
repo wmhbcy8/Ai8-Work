@@ -12,12 +12,12 @@ services:
     build:
       context: .
       args:
-        VERSION: "${VERSION:?请在环境或 .env 中设置 VERSION，例如 VERSION=1.2.3}"
-        TARGETARCH: "${TARGETARCH:-amd64}"
+        VERSION: '${VERSION:?请在环境或 .env 中设置 VERSION，例如 VERSION=1.2.3}'
+        TARGETARCH: '${TARGETARCH:-amd64}'
     image: ai8-work/server:${VERSION}
     container_name: ai8-work
     ports:
-      - "127.0.0.1:25808:25808"
+      - '127.0.0.1:25808:25808'
     volumes:
       - ai8-data:/data
     environment:
@@ -27,8 +27,8 @@ services:
     healthcheck:
       # 401/403 说明后端已就绪（未登录），只有连接失败或 5xx 才判定不健康
       test:
-        - "CMD-SHELL"
-        - "code=$$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:25808/api/auth/user || echo 000); case \"$$code\" in 200|204|401|403) exit 0;; *) exit 1;; esac"
+        - 'CMD-SHELL'
+        - 'code=$$(curl -s -o /dev/null -w ''%{http_code}'' http://127.0.0.1:25808/api/auth/user || echo 000); case "$$code" in 200|204|401|403) exit 0;; *) exit 1;; esac'
       interval: 30s
       timeout: 5s
       retries: 3
@@ -36,8 +36,8 @@ services:
     logging:
       driver: json-file
       options:
-        max-size: "20m"
-        max-file: "5"
+        max-size: '20m'
+        max-file: '5'
 
 volumes:
   ai8-data:

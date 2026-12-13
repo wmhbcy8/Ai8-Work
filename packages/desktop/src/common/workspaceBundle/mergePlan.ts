@@ -38,12 +38,7 @@ export type {
   WorkspaceBundle,
 } from './mergePlanCore.mjs';
 
-export {
-  BUNDLE_FORMAT,
-  BUNDLE_VERSION,
-  MACHINE_BOUND_FIELDS,
-  stripMachineBoundFields,
-} from './mergePlanCore.mjs';
+export { BUNDLE_FORMAT, BUNDLE_VERSION, MACHINE_BOUND_FIELDS, stripMachineBoundFields } from './mergePlanCore.mjs';
 
 import type {
   BundleConversation,

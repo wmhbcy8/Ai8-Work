@@ -74,7 +74,11 @@ export function getWorkspaceDbPath(dataDir: string): string | null {
  * 只读预览：这份快照合进来会发生什么。
  * 任何情况下都不写数据库。
  */
-export function planWorkspaceImport(params: { dataDir: string; filePath: string; user?: string }): WorkspaceImportPlanResult {
+export function planWorkspaceImport(params: {
+  dataDir: string;
+  filePath: string;
+  user?: string;
+}): WorkspaceImportPlanResult {
   const { dataDir, filePath, user } = params;
   try {
     const dbPath = getWorkspaceDbPath(dataDir);

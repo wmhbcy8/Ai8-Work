@@ -145,5 +145,8 @@ export function listRemoteServerWindows(): Array<{ profileId: string; url: strin
 
 /** 关闭全部远程窗口（应用退出前调用） */
 export function closeAllRemoteServerWindows(): void {
-  for (const profileId of [...windows.keys()]) closeRemoteServerWindow(profileId);
+  // 直接遍历 map 的 key 迭代器,不再展开成数组:closeRemoteServerWindow
+  // 只删除「当前正在访问的 key」,而 Map 迭代器在删除当前项后仍会正常前进,
+  // 所以边遍历边删是安全的,额外复制一份数组纯属浪费。
+  for (const profileId of windows.keys()) closeRemoteServerWindow(profileId);
 }

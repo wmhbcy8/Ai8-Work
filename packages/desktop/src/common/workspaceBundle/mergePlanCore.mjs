@@ -171,7 +171,10 @@ export function buildMergePlan(bundle, index) {
 
   return {
     totalConversations: conversations.length,
-    totalIncomingMessages: conversations.reduce((sum, c) => sum + (Array.isArray(c.messages) ? c.messages.length : 0), 0),
+    totalIncomingMessages: conversations.reduce(
+      (sum, c) => sum + (Array.isArray(c.messages) ? c.messages.length : 0),
+      0
+    ),
     conversationsToInsert: plans.filter((p) => p.action === 'insert').length,
     messagesToAppend: plans.reduce((sum, p) => sum + p.messagesToAppend.length, 0),
     identical: plans.filter((p) => p.action === 'identical').length,

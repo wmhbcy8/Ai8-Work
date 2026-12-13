@@ -5,11 +5,11 @@
 
 支持三种部署方式，任选其一：
 
-| 方式 | 适合 | 需要 | 用时 |
-|---|---|---|---|
-| A. 一键脚本 | VPS、云主机、已装 Linux | 一个域名（可选，可先用 IP） | 3 分钟 |
-| B. 宝塔面板 | 有宝塔、习惯可视化操作 | 宝塔 + 站点 + 反代 | 10 分钟 |
-| C. Docker / 群晖 | NAS、容器环境 | Docker / Container Manager | 10 分钟 |
+| 方式             | 适合                    | 需要                        | 用时    |
+| ---------------- | ----------------------- | --------------------------- | ------- |
+| A. 一键脚本      | VPS、云主机、已装 Linux | 一个域名（可选，可先用 IP） | 3 分钟  |
+| B. 宝塔面板      | 有宝塔、习惯可视化操作  | 宝塔 + 站点 + 反代          | 10 分钟 |
+| C. Docker / 群晖 | NAS、容器环境           | Docker / Container Manager  | 10 分钟 |
 
 > 服务端是一个**单文件程序** `aionui-web`，内置 `aioncore` 后端、Web 界面静态资源与反向代理。
 > 数据全部落在一个目录里（默认 `/var/lib/ai8-work`），备份 = 打包这个目录。
@@ -38,13 +38,13 @@
 
 ## 1. 前置条件
 
-| 项 | 要求 |
-|---|---|
+| 项   | 要求                                                      |
+| ---- | --------------------------------------------------------- |
 | 系统 | Linux x86_64 或 arm64（Debian/Ubuntu/CentOS/Alpine 均可） |
-| 内存 | ≥ 1 GB（空闲约 100–200 MB） |
-| 磁盘 | ≥ 10 GB 起，按会话量增长（附件是大头） |
-| 网络 | 能访问 GitHub Releases（国内可用镜像，见 §2.1） |
-| 域名 | 可选。用 IP 也能跑，但**上公网必须配 HTTPS** |
+| 内存 | ≥ 1 GB（空闲约 100–200 MB）                               |
+| 磁盘 | ≥ 10 GB 起，按会话量增长（附件是大头）                    |
+| 网络 | 能访问 GitHub Releases（国内可用镜像，见 §2.1）           |
+| 域名 | 可选。用 IP 也能跑，但**上公网必须配 HTTPS**              |
 
 检查架构：
 
@@ -166,7 +166,6 @@ sudo journalctl -u ai8-work -n 200 --no-pager | grep -A5 -i admin   # 取初始�
    运行用户 `ai8`，工作目录 `/opt/ai8-work`，开机自启。
 
 4. **建站点**
-
    - 域名：`ai8.example.com`
    - 根目录：随便建一个空目录（站点根目录不承载文件）
    - SSL：宝塔 →「SSL」→ Let's Encrypt 一键申请，**开启强制 HTTPS**
@@ -175,11 +174,11 @@ sudo journalctl -u ai8-work -n 200 --no-pager | grep -A5 -i admin   # 取初始�
 
    宝塔 → 站点 →「反向代理」→ 添加：
 
-   | 项 | 值 |
-   |---|---|
-   | 代理名称 | ai8 |
+   | 项       | 值                       |
+   | -------- | ------------------------ |
+   | 代理名称 | ai8                      |
    | 目标 URL | `http://127.0.0.1:25808` |
-   | 发送域名 | `$host` |
+   | 发送域名 | `$host`                  |
 
    宝塔默认会带上 WebSocket 升级头；若没有，用本目录的 `nginx/ai8-work.conf` 覆盖站点配置（含 WS、SSE、大文件上传）。关键三行：
 
@@ -203,9 +202,9 @@ services:
     build:
       context: .
       args:
-        VERSION: "1.2.3"          # 改成目标版本
+        VERSION: '1.2.3' # 改成目标版本
     ports:
-      - "127.0.0.1:25808:25808"   # 只给本机反代用
+      - '127.0.0.1:25808:25808' # 只给本机反代用
     volumes:
       - ai8-data:/data
     environment:
@@ -256,11 +255,11 @@ journalctl -u ai8-work -n 200 --no-pager | grep -A5 -i "admin"
 
 ## 6. 数据与备份
 
-| 内容 | 路径 |
-|---|---|
-| 数据库 | `/var/lib/ai8-work/aionui-backend.db` |
-| 会话与附件 | `/var/lib/ai8-work/conversations/` |
-| 日志 | `/var/lib/ai8-work/logs/` |
+| 内容       | 路径                                  |
+| ---------- | ------------------------------------- |
+| 数据库     | `/var/lib/ai8-work/aionui-backend.db` |
+| 会话与附件 | `/var/lib/ai8-work/conversations/`    |
+| 日志       | `/var/lib/ai8-work/logs/`             |
 
 **备份（推荐 cron 每天一次）**：
 
@@ -309,17 +308,17 @@ sudo bash install.sh --version 1.2.3
 
 ## 9. 常见问题
 
-| 现象 | 原因与处理 |
-|---|---|
-| 502 Bad Gateway | 后端没起：`systemctl status ai8-work`；或反代目标写成了 `https` |
-| 能登录，但对话不刷新 | WebSocket 没通：反代缺少 `Upgrade`/`Connection` 头；宝塔需开启 WS |
-| 回复要等很久才整段出现 | 少了 `proxy_buffering off`（SSE 被缓冲） |
-| 上传附件 413 | nginx `client_max_body_size` 太小，调到 `1g` |
-| 登录后立刻被踢 | 服务器时间不同步，装 `chrony`/`ntp` 校时；或 cookie 域与访问域名不一致 |
-| 端口被占用 | `ss -lntp \| grep 25808`，改 `--port` 后同步改反代 |
-| 忘记管理员密码 | `aionui-web resetpass --data-dir <数据目录>` |
-| 磁盘涨得快 | 附件为主：清理旧 `conversations/`，或挂载独立磁盘到数据目录 |
-| 数据库损坏（断电） | SQLite WAL 有 `-wal/-shm` 残留：停服务后删 `-shm/-wal` 再启；仍失败则从备份恢复 |
+| 现象                   | 原因与处理                                                                      |
+| ---------------------- | ------------------------------------------------------------------------------- |
+| 502 Bad Gateway        | 后端没起：`systemctl status ai8-work`；或反代目标写成了 `https`                 |
+| 能登录，但对话不刷新   | WebSocket 没通：反代缺少 `Upgrade`/`Connection` 头；宝塔需开启 WS               |
+| 回复要等很久才整段出现 | 少了 `proxy_buffering off`（SSE 被缓冲）                                        |
+| 上传附件 413           | nginx `client_max_body_size` 太小，调到 `1g`                                    |
+| 登录后立刻被踢         | 服务器时间不同步，装 `chrony`/`ntp` 校时；或 cookie 域与访问域名不一致          |
+| 端口被占用             | `ss -lntp \| grep 25808`，改 `--port` 后同步改反代                              |
+| 忘记管理员密码         | `aionui-web resetpass --data-dir <数据目录>`                                    |
+| 磁盘涨得快             | 附件为主：清理旧 `conversations/`，或挂载独立磁盘到数据目录                     |
+| 数据库损坏（断电）     | SQLite WAL 有 `-wal/-shm` 残留：停服务后删 `-shm/-wal` 再启；仍失败则从备份恢复 |
 
 ---
 

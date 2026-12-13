@@ -16,20 +16,9 @@ import { networkInterfaces } from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 
-import {
-  HUB_WS_PATH,
-  decodeFrame,
-  type THubToAgentMessage,
-} from '../../common/ai8hub/protocol';
-import {
-  HubCore,
-  type IHubConnection,
-} from '../../common/ai8hub/hubCore';
-import type {
-  IDeviceRecord,
-  IDeviceView,
-  IPairingCodeView,
-} from '../../common/ai8hub/types';
+import { HUB_WS_PATH, decodeFrame, type THubToAgentMessage } from '../../common/ai8hub/protocol';
+import { HubCore, type IHubConnection } from '../../common/ai8hub/hubCore';
+import type { IDeviceRecord, IDeviceView, IPairingCodeView } from '../../common/ai8hub/types';
 import { createToken, hashToken } from './crypto';
 
 /** 落盘文件结构。版本号留着将来迁移。 */
@@ -44,7 +33,17 @@ export interface IHubHostCallbacks {
   onTaskEvent?: (deviceId: string, message: { taskId: string; seq: number; kind: string; text: string }) => void;
   onTaskDone?: (deviceId: string, message: { taskId: string; conversationId?: string; summary?: string }) => void;
   onTaskFailed?: (deviceId: string, message: { taskId: string; reason: string }) => void;
-  onApprovalRequest?: (deviceId: string, message: { approvalId: string; taskId: string; callId: string; msgId?: string; summary: string; options: { value: string; label: string }[] }) => void;
+  onApprovalRequest?: (
+    deviceId: string,
+    message: {
+      approvalId: string;
+      taskId: string;
+      callId: string;
+      msgId?: string;
+      summary: string;
+      options: { value: string; label: string }[];
+    }
+  ) => void;
 }
 
 export interface IHubHostOptions {
@@ -68,20 +67,23 @@ export class HubHost {
   constructor(opts: IHubHostOptions) {
     this.opts = opts;
     this.storePath = path.join(opts.dataDir, 'ai8-hub-devices.json');
+
+    // 显式构造回调对象，而不是 `{...(opts.callbacks ?? {})}`：
+    // 空对象兜底的空展开没有任何作用，lint 会直接判错。
+    const callbacks: IHubHostCallbacks = opts.callbacks ? { ...opts.callbacks } : {};
+    // 设备表一变就异步落盘，避免每帧同步写盘。
+    callbacks.onDevicesChanged = (devices) => {
+      opts.callbacks?.onDevicesChanged?.(devices);
+      this.scheduleSave();
+    };
+
     this.core = new HubCore(
       {
         hubName: opts.hubName,
         createToken,
         hashToken,
       },
-      {
-        ...(opts.callbacks ?? {}),
-        // 设备表一变就异步落盘，避免每帧同步写盘。
-        onDevicesChanged: (devices) => {
-          opts.callbacks?.onDevicesChanged?.(devices);
-          this.scheduleSave();
-        },
-      }
+      callbacks
     );
   }
 
@@ -197,24 +199,15 @@ export class HubHost {
   }
 
   /** 派单。设备离线时返回 false，由上层转成「那台机器不在线」的提示。 */
-  dispatch(
-    deviceId: string,
-    message: Extract<THubToAgentMessage, { t: 'task.dispatch' }>
-  ): boolean {
+  dispatch(deviceId: string, message: Extract<THubToAgentMessage, { t: 'task.dispatch' }>): boolean {
     return this.core.sendToDevice(deviceId, message);
   }
 
-  cancel(
-    deviceId: string,
-    message: Extract<THubToAgentMessage, { t: 'task.cancel' }>
-  ): boolean {
+  cancel(deviceId: string, message: Extract<THubToAgentMessage, { t: 'task.cancel' }>): boolean {
     return this.core.sendToDevice(deviceId, message);
   }
 
-  decide(
-    deviceId: string,
-    message: Extract<THubToAgentMessage, { t: 'approval.decision' }>
-  ): boolean {
+  decide(deviceId: string, message: Extract<THubToAgentMessage, { t: 'approval.decision' }>): boolean {
     return this.core.sendToDevice(deviceId, message);
   }
 

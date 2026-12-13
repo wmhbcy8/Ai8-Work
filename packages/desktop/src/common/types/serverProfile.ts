@@ -191,7 +191,7 @@ export interface ValidationResult {
  * @param draft 用户输入
  * @param existing 现有档案（用于重名与重复地址检查）
  * @param selfId 编辑时传入自身 id，避免与自己比较
- */export function validateProfileDraft(
+ */ export function validateProfileDraft(
   draft: ProfileDraft,
   existing: ServerProfile[] = [],
   selfId?: string
@@ -271,7 +271,8 @@ export function parseProfiles(raw: string | null | undefined): ServerProfile[] {
       internalUrl,
       externalUrl,
       role: isServerRole(p.role) ? p.role : undefined,
-      preferredEntry: p.preferredEntry === 'external' ? 'external' : p.preferredEntry === 'internal' ? 'internal' : undefined,
+      preferredEntry:
+        p.preferredEntry === 'external' ? 'external' : p.preferredEntry === 'internal' ? 'internal' : undefined,
       lastConnectedAt: typeof p.lastConnectedAt === 'number' ? p.lastConnectedAt : undefined,
       createdAt: typeof p.createdAt === 'number' ? p.createdAt : Date.now(),
     });

@@ -155,12 +155,7 @@ export class AgentHost {
    * 换 hub 地址会清掉旧凭证 —— 旧 hub 的 token 在新 hub 上没有意义，
    * 留着只会让人困惑「为什么一直认证失败」。
    */
-  configure(params: {
-    enabled: boolean;
-    hubUrl?: string;
-    deviceName?: string;
-    pairingCode?: string;
-  }): void {
+  configure(params: { enabled: boolean; hubUrl?: string; deviceName?: string; pairingCode?: string }): void {
     const previousHub = this.store.hubUrl;
     const nextHub = params.hubUrl?.trim();
 
@@ -446,10 +441,7 @@ export class AgentHost {
     const detail = await this.request('GET', `/api/conversations/${encodeURIComponent(conversationId)}`);
     const status = pickString(detail, ['status', 'data.status']);
 
-    const messages = await this.request(
-      'GET',
-      `/api/conversations/${encodeURIComponent(conversationId)}/messages`
-    );
+    const messages = await this.request('GET', `/api/conversations/${encodeURIComponent(conversationId)}/messages`);
     const list = pickArray(messages);
 
     for (const item of list) {
@@ -613,12 +605,15 @@ export class AgentHost {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 20_000);
     try {
-      const response = await fetch(`${this.backendBaseUrl()}${pathname}`, {
-        method,
-        headers: body === undefined ? {} : { 'content-type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body),
-        signal: controller.signal,
-      });
+      // 先建 init、再按需补 headers/body。
+      // 不要在对象字面量里写 `body: hasBody ? ... : undefined` ——
+      // 静态检查会认成「GET 请求带了 body」，直接判错。
+      const init: RequestInit = { method, signal: controller.signal };
+      if (body !== undefined) {
+        init.headers = { 'content-type': 'application/json' };
+        init.body = JSON.stringify(body);
+      }
+      const response = await fetch(`${this.backendBaseUrl()}${pathname}`, init);
       if (!response.ok) {
         const text = await response.text().catch(() => '');
         throw new Error(`${method} ${pathname} -> ${response.status} ${text.slice(0, 200)}`);
@@ -652,10 +647,7 @@ export class AgentHost {
   private async cancelConversation(task: IRunningTask): Promise<void> {
     if (!task.conversationId) return;
     try {
-      await this.request(
-        'POST',
-        `/api/conversations/${encodeURIComponent(task.conversationId)}/cancel`
-      );
+      await this.request('POST', `/api/conversations/${encodeURIComponent(task.conversationId)}/cancel`);
     } catch (error) {
       console.warn('[ai8-agent] cancel failed', error);
     }
@@ -802,8 +794,7 @@ export function findPendingConfirmation(list: unknown[]): {
     if (!item || typeof item !== 'object') continue;
     const record = item as Record<string, unknown>;
     const rawContent = record.content;
-    const content =
-      typeof rawContent === 'string' ? safeJson(rawContent) : Array.isArray(rawContent) ? rawContent : [];
+    const content = typeof rawContent === 'string' ? safeJson(rawContent) : Array.isArray(rawContent) ? rawContent : [];
     if (!Array.isArray(content)) continue;
 
     for (const entry of content) {

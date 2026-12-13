@@ -80,19 +80,16 @@ const EnvironmentSettings: React.FC = () => {
     setDeviceNameDraft((current) => current || overview.agent.deviceName);
   }, [overview]);
 
-  const run = useCallback(
-    async (key: string, action: () => Promise<void>) => {
-      setBusy(key);
-      try {
-        await action();
-      } catch (error) {
-        Message.error(error instanceof Error ? error.message : String(error));
-      } finally {
-        setBusy(null);
-      }
-    },
-    []
-  );
+  const run = useCallback(async (key: string, action: () => Promise<void>) => {
+    setBusy(key);
+    try {
+      await action();
+    } catch (error) {
+      Message.error(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(null);
+    }
+  }, []);
 
   const handleToggleHub = useCallback(
     (checked: boolean) => {
@@ -193,11 +190,7 @@ const EnvironmentSettings: React.FC = () => {
                 {t('settings.environment.hub.description')}
               </div>
             </div>
-            <Switch
-              checked={overview?.hub.running ?? false}
-              loading={busy === 'hub'}
-              onChange={handleToggleHub}
-            />
+            <Switch checked={overview?.hub.running ?? false} loading={busy === 'hub'} onChange={handleToggleHub} />
           </div>
 
           {overview?.hub.error && <Alert type='error' content={overview.hub.error} />}
@@ -222,12 +215,7 @@ const EnvironmentSettings: React.FC = () => {
             </label>
             <label className='flex flex-col gap-4px'>
               <span className='text-12px text-t-secondary'>{t('settings.environment.hub.port')}</span>
-              <Input
-                value={portDraft}
-                disabled={overview?.hub.running}
-                onChange={setPortDraft}
-                placeholder='25810'
-              />
+              <Input value={portDraft} disabled={overview?.hub.running} onChange={setPortDraft} placeholder='25810' />
             </label>
           </div>
 
@@ -250,9 +238,7 @@ const EnvironmentSettings: React.FC = () => {
                 <div className='flex flex-col gap-6px'>
                   {overview.pairingCodes.map((code) => (
                     <div key={code.code} className='flex items-center gap-8px'>
-                      <code className='text-16px tracking-2px font-medium px-8px py-2px rd-4px bg-2'>
-                        {code.code}
-                      </code>
+                      <code className='text-16px tracking-2px font-medium px-8px py-2px rd-4px bg-2'>{code.code}</code>
                       <span className='text-12px text-t-tertiary'>
                         <Time /> {Math.max(0, Math.ceil((code.expiresAt - Date.now()) / 1000))}s
                       </span>
@@ -265,9 +251,7 @@ const EnvironmentSettings: React.FC = () => {
               <div className='flex flex-col gap-4px'>
                 <span className='text-12px text-t-secondary'>{t('settings.environment.hub.lanUrls')}</span>
                 {(overview.hub.lanUrls ?? []).length === 0 ? (
-                  <span className='text-12px text-t-tertiary'>
-                    {t('settings.environment.hub.noLanUrl')}
-                  </span>
+                  <span className='text-12px text-t-tertiary'>{t('settings.environment.hub.noLanUrl')}</span>
                 ) : (
                   overview.hub.lanUrls.map((url) => (
                     <div key={url} className='flex items-center gap-8px'>
@@ -284,8 +268,8 @@ const EnvironmentSettings: React.FC = () => {
 
           <div className='flex flex-col gap-8px'>
             <div className='text-12px text-t-secondary'>
-              {t('settings.environment.hub.devices')} ({overview?.hub.onlineCount ?? 0}/
-              {overview?.hub.deviceCount ?? 0})
+              {t('settings.environment.hub.devices')} ({overview?.hub.onlineCount ?? 0}/{overview?.hub.deviceCount ?? 0}
+              )
             </div>
             {(overview?.devices ?? []).length === 0 ? (
               <span className='text-12px text-t-tertiary'>{t('settings.environment.hub.noDevice')}</span>
@@ -326,9 +310,7 @@ const EnvironmentSettings: React.FC = () => {
         <section className='border border-b-base rd-8px p-16px flex flex-col gap-12px'>
           <div className='flex items-start justify-between gap-16px'>
             <div className='min-w-0'>
-              <div className='text-14px text-t-primary font-medium'>
-                {t('settings.environment.agent.title')}
-              </div>
+              <div className='text-14px text-t-primary font-medium'>{t('settings.environment.agent.title')}</div>
               <div className='text-12px text-t-tertiary mt-2px leading-relaxed'>
                 {t('settings.environment.agent.description')}
               </div>
@@ -345,11 +327,7 @@ const EnvironmentSettings: React.FC = () => {
           <div className='grid grid-cols-2 gap-12px'>
             <label className='flex flex-col gap-4px'>
               <span className='text-12px text-t-secondary'>{t('settings.environment.agent.hubUrl')}</span>
-              <Input
-                value={hubUrlDraft}
-                onChange={setHubUrlDraft}
-                placeholder='192.168.1.5:25810'
-              />
+              <Input value={hubUrlDraft} onChange={setHubUrlDraft} placeholder='192.168.1.5:25810' />
             </label>
             <label className='flex flex-col gap-4px'>
               <span className='text-12px text-t-secondary'>{t('settings.environment.agent.deviceName')}</span>
@@ -367,12 +345,7 @@ const EnvironmentSettings: React.FC = () => {
           </label>
 
           <div className='flex items-center gap-8px'>
-            <Button
-              type='primary'
-              size='small'
-              loading={busy === 'agent'}
-              onClick={() => handleConfigureAgent(true)}
-            >
+            <Button type='primary' size='small' loading={busy === 'agent'} onClick={() => handleConfigureAgent(true)}>
               {t('settings.environment.agent.save')}
             </Button>
             <span className='text-12px text-t-tertiary'>
@@ -386,9 +359,7 @@ const EnvironmentSettings: React.FC = () => {
         {/* ---------------- 执行环境 ---------------- */}
         <section className='border border-b-base rd-8px p-16px flex flex-col gap-12px'>
           <div>
-            <div className='text-14px text-t-primary font-medium'>
-              {t('settings.environment.list.title')}
-            </div>
+            <div className='text-14px text-t-primary font-medium'>{t('settings.environment.list.title')}</div>
             <div className='text-12px text-t-tertiary mt-2px leading-relaxed'>
               {t('settings.environment.list.description')}
             </div>
@@ -421,15 +392,16 @@ const EnvironmentSettings: React.FC = () => {
         {approvals.length > 0 && (
           <section className='border border-l-base rd-8px p-16px flex flex-col gap-12px'>
             <div>
-              <div className='text-14px text-t-primary font-medium'>
-                {t('settings.environment.approval.title')}
-              </div>
+              <div className='text-14px text-t-primary font-medium'>{t('settings.environment.approval.title')}</div>
               <div className='text-12px text-t-tertiary mt-2px leading-relaxed'>
                 {t('settings.environment.approval.description')}
               </div>
             </div>
             {approvals.map((request) => (
-              <div key={request.approvalId} className='flex flex-col gap-8px py-6px border-b border-b-base last:border-b-0'>
+              <div
+                key={request.approvalId}
+                className='flex flex-col gap-8px py-6px border-b border-b-base last:border-b-0'
+              >
                 <div className='text-13px text-t-primary break-all'>{request.summary}</div>
                 <div className='flex flex-wrap gap-8px'>
                   {request.options.map((option) => (
@@ -451,9 +423,7 @@ const EnvironmentSettings: React.FC = () => {
                     </Button>
                   ))}
                 </div>
-                <div className='text-11px text-t-tertiary'>
-                  {t('settings.environment.approval.timeoutHint')}
-                </div>
+                <div className='text-11px text-t-tertiary'>{t('settings.environment.approval.timeoutHint')}</div>
               </div>
             ))}
           </section>
@@ -463,9 +433,7 @@ const EnvironmentSettings: React.FC = () => {
         <section className='border border-b-base rd-8px p-16px flex flex-col gap-12px'>
           <div className='flex items-start justify-between gap-16px'>
             <div className='min-w-0'>
-              <div className='text-14px text-t-primary font-medium'>
-                {t('settings.environment.tasks.title')}
-              </div>
+              <div className='text-14px text-t-primary font-medium'>{t('settings.environment.tasks.title')}</div>
               <div className='text-12px text-t-tertiary mt-2px leading-relaxed'>
                 {t('settings.environment.tasks.description')}
               </div>
@@ -508,18 +476,14 @@ const TaskRow: React.FC<{ task: IDispatchTask; onCancel: () => Promise<void> }> 
           </div>
         </div>
         <div className='flex items-center gap-8px shrink-0'>
-          <Tag color={taskStatusColor[task.status]}>
-            {t(`settings.environment.taskStatus.${task.status}`)}
-          </Tag>
+          <Tag color={taskStatusColor[task.status]}>{t(`settings.environment.taskStatus.${task.status}`)}</Tag>
           {active && (
             <Button
               size='mini'
               status='danger'
               icon={<Play />}
               onClick={() =>
-                void ipcBridge.ai8Environment.cancelTask
-                  .invoke({ taskId: task.taskId })
-                  .then(() => onCancel())
+                void ipcBridge.ai8Environment.cancelTask.invoke({ taskId: task.taskId }).then(() => onCancel())
               }
             />
           )}
@@ -532,9 +496,7 @@ const TaskRow: React.FC<{ task: IDispatchTask; onCancel: () => Promise<void> }> 
         <div className='flex flex-col gap-2px max-h-160px overflow-y-auto text-12px text-t-secondary'>
           {task.events.slice(-40).map((event) => (
             <div key={`${task.taskId}-${event.seq}`} className='flex gap-6px'>
-              <span className='text-t-tertiary shrink-0'>
-                {new Date(event.at).toLocaleTimeString()}
-              </span>
+              <span className='text-t-tertiary shrink-0'>{new Date(event.at).toLocaleTimeString()}</span>
               <span className='break-all whitespace-pre-wrap'>{event.text}</span>
             </div>
           ))}

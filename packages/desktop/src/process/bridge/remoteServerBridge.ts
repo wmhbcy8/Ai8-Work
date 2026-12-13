@@ -7,10 +7,7 @@
  */
 
 import { ipcBridge } from '@/common';
-import type {
-  IRemoteServerOpenParams,
-  IRemoteServerOpenResult,
-} from '@/common/adapter/ipcBridge';
+import type { IRemoteServerOpenParams, IRemoteServerOpenResult } from '@/common/adapter/ipcBridge';
 import {
   closeRemoteServerWindow,
   listRemoteServerWindows,

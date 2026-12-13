@@ -378,14 +378,8 @@ export function decodeHubMessage(raw: unknown): TDecodeResult<THubToAgentMessage
 }
 
 /** 从一段 WS 帧文本解析。同时挡掉超大帧。 */
-export function decodeFrame(
-  text: string,
-  direction: 'agent-to-hub'
-): TDecodeResult<TAgentToHubMessage>;
-export function decodeFrame(
-  text: string,
-  direction: 'hub-to-agent'
-): TDecodeResult<THubToAgentMessage>;
+export function decodeFrame(text: string, direction: 'agent-to-hub'): TDecodeResult<TAgentToHubMessage>;
+export function decodeFrame(text: string, direction: 'hub-to-agent'): TDecodeResult<THubToAgentMessage>;
 export function decodeFrame(
   text: string,
   direction: 'agent-to-hub' | 'hub-to-agent'

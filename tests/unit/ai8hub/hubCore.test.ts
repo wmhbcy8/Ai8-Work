@@ -88,11 +88,7 @@ function makeHarness(callbacks: IHubCoreCallbacks = {}): Harness {
   return { core, clock, connections, next, connect };
 }
 
-function buildCore(
-  clock: { value: number },
-  callbacks: IHubCoreCallbacks,
-  createToken: () => string
-): HubCore {
+function buildCore(clock: { value: number }, callbacks: IHubCoreCallbacks, createToken: () => string): HubCore {
   return new HubCore(
     {
       now: () => clock.value,
@@ -123,10 +119,7 @@ const hello = (overrides: Record<string, unknown> = {}) => ({
 function pairDevice(harness: Harness, name = 'BOOK') {
   const code = harness.core.createPairingCode();
   const connection = harness.connect();
-  const ok = harness.core.handleMessage(
-    connection,
-    hello({ name, pairingCode: code.code })
-  );
+  const ok = harness.core.handleMessage(connection, hello({ name, pairingCode: code.code }));
   const helloOk = connection.lastOfType('hello-ok');
   return { code, connection, ok, helloOk };
 }
@@ -191,10 +184,7 @@ describe('配对与注册', () => {
     const { helloOk } = pairDevice(harness);
 
     const again = harness.connect();
-    const accepted = harness.core.handleMessage(
-      again,
-      hello({ token: helloOk?.token, deviceId: helloOk?.deviceId })
-    );
+    const accepted = harness.core.handleMessage(again, hello({ token: helloOk?.token, deviceId: helloOk?.deviceId }));
 
     expect(accepted).toBe(true);
     expect(harness.core.listDevices()).toHaveLength(1);
@@ -459,9 +449,7 @@ describe('协议解析的防御性', () => {
   });
 
   it('审批决定必须带合法 outcome', () => {
-    expect(
-      decodeHubMessage({ t: 'approval.decision', approvalId: 'a', taskId: 't', callId: 'c' }).ok
-    ).toBe(false);
+    expect(decodeHubMessage({ t: 'approval.decision', approvalId: 'a', taskId: 't', callId: 'c' }).ok).toBe(false);
     expect(
       decodeHubMessage({
         t: 'approval.decision',
@@ -499,11 +487,7 @@ describe('协议解析的防御性', () => {
 
 describe('确认选项字面量', () => {
   it('exec / edit 给「仅本次 / 总是 / 拒绝」三个选项', () => {
-    expect(optionsForConfirmation('exec').map((o) => o.value)).toEqual([
-      'proceed_once',
-      'proceed_always',
-      'cancel',
-    ]);
+    expect(optionsForConfirmation('exec').map((o) => o.value)).toEqual(['proceed_once', 'proceed_always', 'cancel']);
   });
 
   it('mcp 多给两个「总是允许」粒度', () => {

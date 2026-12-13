@@ -34,12 +34,7 @@ import {
   type TAgentToHubMessage,
   type THubToAgentMessage,
 } from './protocol';
-import type {
-  IDeviceRecord,
-  IDeviceView,
-  IPairingCodeView,
-  TEnvironmentStatus,
-} from './types';
+import type { IDeviceRecord, IDeviceView, IPairingCodeView, TEnvironmentStatus } from './types';
 
 /** 一条活跃连接的抽象。真实实现是 ws，测试里是个数组。 */
 export interface IHubConnection {
@@ -408,11 +403,7 @@ export class HubCore {
     return false;
   }
 
-  private rejectHello(
-    connection: IHubConnection,
-    code: IHelloErrMessage['code'],
-    text: string
-  ): void {
+  private rejectHello(connection: IHubConnection, code: IHelloErrMessage['code'], text: string): void {
     connection.send({ t: 'hello-err', code, message: text });
     connection.close(`hello rejected: ${code}`);
   }
@@ -462,7 +453,10 @@ export class HubCore {
   // -------------------------------------------------------------------------
 
   /** 把一条消息发给某台在线设备。返回 false 表示它不在线，调用方应报错而不是假装成功。 */
-  sendToDevice(deviceId: string, message: ITaskDispatchMessage | ITaskCancelMessage | IApprovalDecisionMessage): boolean {
+  sendToDevice(
+    deviceId: string,
+    message: ITaskDispatchMessage | ITaskCancelMessage | IApprovalDecisionMessage
+  ): boolean {
     const slot = this.devices.get(deviceId);
     if (!slot || !slot.connectionId) return false;
     const connection = this.connectionFor(slot.connectionId);
