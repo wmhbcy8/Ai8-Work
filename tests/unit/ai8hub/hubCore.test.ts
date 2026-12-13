@@ -113,7 +113,14 @@ const hello = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-async function pairDevice(harness: Harness, name = 'BOOK') {
+/**
+ * 走一遍「发码 → 握手」。
+ *
+ * 注意：这里**不是 async**。它是纯同步逻辑（HubCore 不碰 I/O），
+ * 写成 async 会让调用方忘了 await，解构出来全是 undefined —— 这种错
+ * 在 review 里极难看出来，所以刻意保持同步。
+ */
+function pairDevice(harness: Harness, name = 'BOOK') {
   const code = harness.core.createPairingCode();
   const connection = harness.connect();
   const ok = harness.core.handleMessage(
@@ -405,7 +412,8 @@ describe('配对码格式', () => {
     let counter = 0;
     const core = new HubCore({
       now: () => clock.value,
-      // 递增的随机源，模拟真的不一样
+      // 每次取 +1 的随机源。字母表 32 个字符、每个码占 8 次取值，
+      // 所以最多能出 4 个互不相同的码（第 5 个会绕回第 1 个的取值）。
       randomInt: () => {
         counter += 1;
         return counter % 32;
@@ -415,8 +423,8 @@ describe('配对码格式', () => {
     });
 
     const codes = new Set<string>();
-    for (let i = 0; i < 5; i += 1) codes.add(core.createPairingCode().code);
-    expect(codes.size).toBe(5);
+    for (let i = 0; i < 4; i += 1) codes.add(core.createPairingCode().code);
+    expect(codes.size).toBe(4);
   });
 });
 
