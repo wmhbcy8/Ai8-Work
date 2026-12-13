@@ -19,7 +19,7 @@ import {
   roleOf,
   validateProfileDraft,
   type ServerProfile,
-} from './serverProfile';
+} from '@/common/types/serverProfile';
 
 const mk = (over: Partial<ServerProfile> = {}): ServerProfile => ({
   id: 'srv_a',

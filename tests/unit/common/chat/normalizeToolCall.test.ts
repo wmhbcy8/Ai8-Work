@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeToolCall } from './normalizeToolCall';
+import { normalizeToolCall } from '@/common/chat/normalizeToolCall';
 
 describe('normalizeToolCall', () => {
   it('ignores tool_call messages without call_id', () => {

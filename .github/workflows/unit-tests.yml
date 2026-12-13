@@ -1,0 +1,55 @@
+name: unit-tests
+
+# 桌面端单元测试（vitest）。
+#
+# 为什么需要这一份：仓库原有的 pr-checks.yml 只在 `pull_request` 到 main/dev 时触发，
+# 而这个 fork 是在 master 上直接推送开发 —— 结果就是 `bunx vitest run` 从来没在
+# master 上跑过，`tests/unit/**` 里的测试全部形同虚设。
+#
+# 另外注意：vitest.config.ts 的 node 项目 include 只有 tests/unit/**、packages/shared/**、
+# api/**。**放在 packages/desktop/src/** 下的 *.test.ts 一个都不会被跑到**，
+# 所以测试必须放在 tests/unit/ 下（本次已经把几个漏掉的测试挪进来了）。
+
+on:
+  push:
+    branches: [master, develop]
+    paths:
+      - 'packages/desktop/src/**'
+      - 'packages/shared/src/**'
+      - 'tests/**'
+      - 'vitest.config.ts'
+      - 'package.json'
+      - 'bun.lock'
+      - '.github/workflows/unit-tests.yml'
+  pull_request:
+    paths:
+      - 'packages/desktop/src/**'
+      - 'packages/shared/src/**'
+      - 'tests/**'
+      - 'vitest.config.ts'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vitest:
+    name: vitest（全部单元测试）
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: 安装依赖
+        run: bun install --frozen-lockfile
+
+      - name: 单元测试
+        run: bunx vitest run
