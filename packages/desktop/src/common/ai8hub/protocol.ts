@@ -17,7 +17,7 @@
  * 失败就断开，绝不允许「字段缺失就当成默认值」—— 那是远程执行里最典型的翻车方式。
  */
 
-import type { IEnvironmentCapabilities } from './types';
+import type { IEnvironmentCapabilities, TDispatchTaskStatus, TEnvironmentStatus } from './types';
 
 export const HUB_PROTOCOL_VERSION = 1;
 
@@ -147,6 +147,51 @@ export interface IPongMessage {
   ts: number;
 }
 
+/**
+ * 派单请求 —— 执行端也能反过来给别的设备派活。
+ *
+ * 为什么要这条：一开始只有「跑着调度中心的那台机器」能派单，其它已连接的机器
+ * 只能当靶子。但用户的心智是「我这台也能指挥那台」，所以执行端要能把派单请求
+ * **发给调度中心，由它转给目标设备**。
+ *
+ * 注意 `targetDeviceId` 而不是环境 id：调度中心内部只认 deviceId，
+ * 环境 id（`env_xxx`）是渲染层为了「本机」也占一个位置而造出来的包装。
+ */
+export interface IDispatchRequestMessage {
+  t: 'dispatch.request';
+  /** 请求方的关联 id，用来把结果对回去 */
+  requestId: string;
+  targetDeviceId: string;
+  prompt: string;
+  title: string;
+  cwd?: string;
+  requiredSkills?: string[];
+}
+
+/** 派单请求的受理结果。注意「受理」不等于「执行成功」。 */
+export interface IDispatchResultMessage {
+  t: 'dispatch.result';
+  requestId: string;
+  ok: boolean;
+  taskId?: string;
+  /** 目标设备的展示名，受理成功时回传，让请求方不用再查一次 */
+  deviceName?: string;
+  error?: string;
+}
+
+/** 取消自己派出去的任务 */
+export interface ICancelRequestMessage {
+  t: 'task.cancel.request';
+  taskId: string;
+}
+
+/** 审批决定（由派单的发起方点的） */
+export interface IApprovalDecideRequestMessage {
+  t: 'approval.decide.request';
+  approvalId: string;
+  outcome: string;
+}
+
 export type TAgentToHubMessage =
   | IHelloMessage
   | IHeartbeatMessage
@@ -155,6 +200,9 @@ export type TAgentToHubMessage =
   | ITaskDoneMessage
   | ITaskFailedMessage
   | IApprovalRequestMessage
+  | IDispatchRequestMessage
+  | ICancelRequestMessage
+  | IApprovalDecideRequestMessage
   | IPongMessage;
 
 // ---------------------------------------------------------------------------
@@ -215,12 +263,64 @@ export interface IPingMessage {
   ts: number;
 }
 
+/** 设备表里能派单的那几项。刻意不带凭证、不带心跳时间 —— 只给对端做下拉用。 */
+export interface IDispatchableDevice {
+  deviceId: string;
+  name: string;
+  online: boolean;
+  busy: number;
+  lastStatus: TEnvironmentStatus;
+  capabilities: IEnvironmentCapabilities;
+}
+
+/**
+ * 设备表快照。
+ *
+ * 由调度中心在「有设备上下线」和「新连接握手完成」时主动推给每个执行端，
+ * 这样那些**不当调度中心**的机器也能在聊天窗口里列出「可以派给谁」。
+ * 推而不是拉，是因为拉会让每台机器都要写一遍定时器逻辑。
+ */
+export interface IDevicesSnapshotMessage {
+  t: 'devices.snapshot';
+  devices: IDispatchableDevice[];
+}
+
+/**
+ * 任务镜像：调度中心把「别人派给你、你正在跑」的任务状态回传给发起方。
+ *
+ * 为什么单独做一条而不是直接把 `task.event` 转回去：`task.event` 是
+ * 执行端 → 调度中心的方向，转回去方向反了，解析器分不清；而且发起方需要的
+ * 还有状态变化（dispatched/running/done），那本来就不是 event。
+ */
+export interface ITaskMirrorMessage {
+  t: 'task.mirror';
+  taskId: string;
+  status?: TDispatchTaskStatus;
+  deviceName?: string;
+  event?: { seq: number; kind: 'status' | 'message' | 'log'; text: string; at: number };
+}
+
+/** 转发给发起方的审批请求（远程审批只对「派单的发起方」开放） */
+export interface IApprovalMirrorMessage {
+  t: 'approval.mirror';
+  approvalId: string;
+  taskId: string;
+  callId: string;
+  msgId?: string;
+  summary: string;
+  options: IApprovalOption[];
+}
+
 export type THubToAgentMessage =
   | IHelloOkMessage
   | IHelloErrMessage
   | ITaskDispatchMessage
   | ITaskCancelMessage
   | IApprovalDecisionMessage
+  | IDispatchResultMessage
+  | IDevicesSnapshotMessage
+  | ITaskMirrorMessage
+  | IApprovalMirrorMessage
   | IPingMessage;
 
 // ---------------------------------------------------------------------------
@@ -327,6 +427,29 @@ export function decodeAgentMessage(raw: unknown): TDecodeResult<TAgentToHubMessa
       }
       return { ok: true, value: raw as unknown as IApprovalRequestMessage };
     }
+    case 'dispatch.request': {
+      if (!nonEmptyString(raw.requestId, 128)) return fail('dispatch.request.bad-request-id');
+      if (!nonEmptyString(raw.targetDeviceId, 128)) return fail('dispatch.request.bad-target');
+      if (!nonEmptyString(raw.prompt, 200_000)) return fail('dispatch.request.bad-prompt');
+      if (!nonEmptyString(raw.title, 256)) return fail('dispatch.request.bad-title');
+      if (!optionalString(raw.cwd, 1024)) return fail('dispatch.request.bad-cwd');
+      if (raw.requiredSkills !== undefined) {
+        if (!Array.isArray(raw.requiredSkills)) return fail('dispatch.request.bad-required-skills');
+        if (raw.requiredSkills.some((s) => !nonEmptyString(s, 200))) {
+          return fail('dispatch.request.bad-required-skill');
+        }
+      }
+      return { ok: true, value: raw as unknown as IDispatchRequestMessage };
+    }
+    case 'task.cancel.request': {
+      if (!nonEmptyString(raw.taskId, 128)) return fail('task.cancel.request.bad-task-id');
+      return { ok: true, value: raw as unknown as ICancelRequestMessage };
+    }
+    case 'approval.decide.request': {
+      if (!nonEmptyString(raw.approvalId, 128)) return fail('approval.decide.request.bad-approval-id');
+      if (!nonEmptyString(raw.outcome, 64)) return fail('approval.decide.request.bad-outcome');
+      return { ok: true, value: raw as unknown as IApprovalDecideRequestMessage };
+    }
     case 'pong': {
       if (!finiteNumber(raw.ts)) return fail('pong.bad-ts');
       return { ok: true, value: raw as unknown as IPongMessage };
@@ -381,6 +504,52 @@ export function decodeHubMessage(raw: unknown): TDecodeResult<THubToAgentMessage
     case 'ping': {
       if (!finiteNumber(raw.ts)) return fail('ping.bad-ts');
       return { ok: true, value: raw as unknown as IPingMessage };
+    }
+    case 'dispatch.result': {
+      if (!nonEmptyString(raw.requestId, 128)) return fail('dispatch.result.bad-request-id');
+      if (typeof raw.ok !== 'boolean') return fail('dispatch.result.bad-ok');
+      if (!optionalString(raw.taskId, 128)) return fail('dispatch.result.bad-task-id');
+      if (!optionalString(raw.deviceName, 128)) return fail('dispatch.result.bad-device-name');
+      if (!optionalString(raw.error, 1024)) return fail('dispatch.result.bad-error');
+      return { ok: true, value: raw as unknown as IDispatchResultMessage };
+    }
+    case 'devices.snapshot': {
+      if (!Array.isArray(raw.devices)) return fail('devices.snapshot.bad-devices');
+      for (const item of raw.devices) {
+        if (!isObject(item)) return fail('devices.snapshot.bad-device');
+        if (!nonEmptyString(item.deviceId, 128)) return fail('devices.snapshot.bad-device-id');
+        if (!nonEmptyString(item.name, 128)) return fail('devices.snapshot.bad-device-name');
+        if (typeof item.online !== 'boolean') return fail('devices.snapshot.bad-online');
+        if (!finiteNumber(item.busy)) return fail('devices.snapshot.bad-busy');
+        if (!nonEmptyString(item.lastStatus, 32)) return fail('devices.snapshot.bad-status');
+      }
+      return { ok: true, value: raw as unknown as IDevicesSnapshotMessage };
+    }
+    case 'task.mirror': {
+      if (!nonEmptyString(raw.taskId, 128)) return fail('task.mirror.bad-task-id');
+      if (!optionalString(raw.status, 32)) return fail('task.mirror.bad-status');
+      if (!optionalString(raw.deviceName, 128)) return fail('task.mirror.bad-device-name');
+      if (raw.event !== undefined) {
+        if (!isObject(raw.event)) return fail('task.mirror.bad-event');
+        if (!finiteNumber(raw.event.seq)) return fail('task.mirror.bad-event-seq');
+        if (!nonEmptyString(raw.event.kind, 32)) return fail('task.mirror.bad-event-kind');
+        if (typeof raw.event.text !== 'string') return fail('task.mirror.bad-event-text');
+        if (!finiteNumber(raw.event.at)) return fail('task.mirror.bad-event-at');
+      }
+      return { ok: true, value: raw as unknown as ITaskMirrorMessage };
+    }
+    case 'approval.mirror': {
+      if (!nonEmptyString(raw.approvalId, 128)) return fail('approval.mirror.bad-approval-id');
+      if (!nonEmptyString(raw.taskId, 128)) return fail('approval.mirror.bad-task-id');
+      if (!nonEmptyString(raw.callId, 128)) return fail('approval.mirror.bad-call-id');
+      if (typeof raw.summary !== 'string') return fail('approval.mirror.bad-summary');
+      if (!Array.isArray(raw.options) || raw.options.length === 0) return fail('approval.mirror.bad-options');
+      for (const option of raw.options) {
+        if (!isObject(option)) return fail('approval.mirror.bad-option');
+        if (!nonEmptyString(option.value, 64)) return fail('approval.mirror.bad-option-value');
+        if (!nonEmptyString(option.label, 128)) return fail('approval.mirror.bad-option-label');
+      }
+      return { ok: true, value: raw as unknown as IApprovalMirrorMessage };
     }
     default:
       return fail(`unknown-type:${String(t)}`);

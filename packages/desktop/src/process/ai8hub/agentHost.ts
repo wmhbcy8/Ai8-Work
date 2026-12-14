@@ -34,8 +34,12 @@ import {
   decodeFrame,
   normalizePairingCode,
   type IApprovalDecisionMessage,
+  type IApprovalMirrorMessage,
+  type IDispatchResultMessage,
+  type IDispatchableDevice,
   type ITaskCancelMessage,
   type ITaskDispatchMessage,
+  type ITaskMirrorMessage,
   type TAgentToHubMessage,
   type THubToAgentMessage,
 } from '../../common/ai8hub/protocol';
@@ -65,6 +69,10 @@ export interface IAgentHostCallbacks {
     summary: string;
     options: { value: string; label: string }[];
   }) => void;
+  /** 调度中心镜像过来的任务进度 —— 也就是「我派出去的那条活」在别人的机器上跑得怎么样 */
+  onRemoteTaskMirror?: (message: ITaskMirrorMessage) => void;
+  /** 我派出去的任务在对面等人确认，需要我这边点一下 */
+  onRemoteApproval?: (message: IApprovalMirrorMessage) => void;
 }
 
 export interface IAgentHostOptions {
@@ -94,6 +102,8 @@ const DEFAULT_RECONNECT_MIN = 1000;
 const DEFAULT_RECONNECT_MAX = 30_000;
 const TASK_POLL_INTERVAL = 1500;
 const TASK_TIMEOUT_MS = 30 * 60 * 1000;
+/** 等调度中心确认「派单已转交」的上限。超过了就当失败，别让按钮转圈转到天荒地老。 */
+const DISPATCH_REPLY_TIMEOUT_MS = 20_000;
 
 export class AgentHost {
   private readonly opts: IAgentHostOptions;
@@ -112,6 +122,15 @@ export class AgentHost {
   private readonly tasks = new Map<string, IRunningTask>();
   private eventSeq = 0;
   private approvalSeq = 0;
+
+  /** 调度中心推来的设备表（不含自己）—— 非调度中心的那台机器靠它填派单下拉 */
+  private remoteDevices: IDispatchableDevice[] = [];
+  /** 还没收到答复的派单请求 */
+  private readonly pendingDispatch = new Map<
+    string,
+    { resolve: (result: IDispatchResultMessage) => void; timer: NodeJS.Timeout }
+  >();
+  private dispatchSeq = 0;
 
   constructor(opts: IAgentHostOptions) {
     this.opts = opts;
@@ -138,6 +157,94 @@ export class AgentHost {
 
   get token(): string | undefined {
     return this.store.token;
+  }
+
+  // -------------------------------------------------------------------------
+  // 对等派单：本机也能把活派给调度中心下的其它设备
+  // -------------------------------------------------------------------------
+
+  /** 调度中心推来的设备表（已经剔掉自己）。没连上时是空数组。 */
+  getRemoteDevices(): IDispatchableDevice[] {
+    return this.remoteDevices;
+  }
+
+  /**
+   * 请调度中心把任务转给某台设备。
+   *
+   * 一定要有超时：调度中心可能刚好在重启，「永远等下去」的 Promise 会把
+   * UI 上的按钮永久钉在 loading 状态。
+   */
+  requestDispatch(params: {
+    targetDeviceId: string;
+    prompt: string;
+    title: string;
+    cwd?: string;
+  }): Promise<IDispatchResultMessage> {
+    this.dispatchSeq += 1;
+    const requestId = `req_${Date.now().toString(36)}_${this.dispatchSeq.toString(36)}`;
+
+    if (!this.connected) {
+      return Promise.resolve({
+        t: 'dispatch.result',
+        requestId,
+        ok: false,
+        error: '还没连上调度中心',
+      });
+    }
+
+    return new Promise<IDispatchResultMessage>((resolve) => {
+      const finish = (result: IDispatchResultMessage) => {
+        const pending = this.pendingDispatch.get(requestId);
+        if (!pending) return;
+        clearTimeout(pending.timer);
+        this.pendingDispatch.delete(requestId);
+        resolve(result);
+      };
+
+      const timer = setTimeout(() => {
+        finish({
+          t: 'dispatch.result',
+          requestId,
+          ok: false,
+          error: '调度中心没有在 20 秒内答复，请检查连接',
+        });
+      }, DISPATCH_REPLY_TIMEOUT_MS);
+      timer.unref?.();
+
+      this.pendingDispatch.set(requestId, { resolve, timer });
+
+      const sent = this.send({
+        t: 'dispatch.request',
+        requestId,
+        targetDeviceId: params.targetDeviceId,
+        prompt: params.prompt,
+        title: params.title,
+        cwd: params.cwd,
+      });
+      if (!sent) {
+        finish({ t: 'dispatch.result', requestId, ok: false, error: '连接已断开' });
+      }
+    });
+  }
+
+  /** 取消自己派出去的任务（只能取消自己派的，调度中心会核对发起方身份） */
+  cancelRemoteTask(taskId: string): void {
+    this.send({ t: 'task.cancel.request', taskId });
+  }
+
+  /** 远程审批：把决定发回调度中心，由它转给真正在跑任务的那台机器 */
+  decideRemoteApproval(approvalId: string, outcome: string): void {
+    this.send({ t: 'approval.decide.request', approvalId, outcome });
+  }
+
+  /** 连接断开时把所有悬着的派单请求一次性失败掉，别让调用方等到超时 */
+  private failPendingDispatches(reason: string): void {
+    // 直接迭代：删掉当前项不会让 Map 迭代器失效。
+    for (const [requestId, pending] of this.pendingDispatch) {
+      clearTimeout(pending.timer);
+      this.pendingDispatch.delete(requestId);
+      pending.resolve({ t: 'dispatch.result', requestId, ok: false, error: reason });
+    }
   }
 
   get deviceId(): string | undefined {
@@ -246,6 +353,8 @@ export class AgentHost {
       const wasConnected = this.connected;
       this.connected = false;
       this.stopHeartbeat();
+      // 悬着的派单请求立刻失败，别让界面等满 20 秒
+      this.failPendingDispatches('与调度中心的连接断开了');
       if (wasConnected) this.emitView();
       if (!this.closing && this.store.enabled) this.scheduleReconnect();
     });
@@ -259,6 +368,7 @@ export class AgentHost {
   disconnect(): void {
     this.closing = true;
     this.stopHeartbeat();
+    this.failPendingDispatches('已断开与调度中心的连接');
     if (this.reconnectTimer) {
       clearTimeout(this.reconnectTimer);
       this.reconnectTimer = null;
@@ -326,6 +436,25 @@ export class AgentHost {
       case 'approval.decision':
         void this.applyDecision(message);
         return;
+      case 'devices.snapshot':
+        // 调度中心推来的「还能派给谁」的名单。直接覆盖，不做增量合并 ——
+        // 快照本来就该是全量，合并反而会把已经解绑的设备留在列表里。
+        this.remoteDevices = message.devices;
+        this.emitView();
+        return;
+      case 'dispatch.result': {
+        const pending = this.pendingDispatch.get(message.requestId);
+        if (!pending) return;
+        this.pendingDispatch.delete(message.requestId);
+        pending.resolve(message);
+        return;
+      }
+      case 'task.mirror':
+        this.opts.callbacks?.onRemoteTaskMirror?.(message);
+        return;
+      case 'approval.mirror':
+        this.opts.callbacks?.onRemoteApproval?.(message);
+        return;
       case 'ping':
         this.send({ t: 'pong', ts: Date.now() });
         return;
@@ -352,13 +481,15 @@ export class AgentHost {
     }
   }
 
-  private send(message: TAgentToHubMessage): void {
+  private send(message: TAgentToHubMessage): boolean {
     const socket = this.socket;
-    if (!socket || socket.readyState !== socket.OPEN) return;
+    if (!socket || socket.readyState !== socket.OPEN) return false;
     try {
       socket.send(JSON.stringify(message));
+      return true;
     } catch (error) {
       console.warn('[ai8-agent] send failed', error);
+      return false;
     }
   }
 

@@ -48,7 +48,9 @@ export function initAi8EnvironmentBridge(): void {
     return ai8EnvironmentService.configureAgent(params);
   });
 
-  ipcBridge.ai8Environment.dispatch.provider((params: IDispatchParams): IAi8DispatchResult => {
+  ipcBridge.ai8Environment.dispatch.provider((params: IDispatchParams): Promise<IAi8DispatchResult> => {
+    // 派单可能要走调度中心转一手（对等派单），所以要等它答复，
+    // 拿回来的 taskId 才是两边一致的 id。
     return ai8EnvironmentService.dispatch(params);
   });
 

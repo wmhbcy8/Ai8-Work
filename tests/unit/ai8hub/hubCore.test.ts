@@ -21,6 +21,7 @@ import {
   HUB_PROTOCOL_VERSION,
   PAIRING_CODE_TTL_MS,
   decodeAgentMessage,
+  decodeFrame,
   decodeHubMessage,
   isValidPairingCodeShape,
   normalizePairingCode,
@@ -503,5 +504,250 @@ describe('确认选项字面量', () => {
     const options = optionsForConfirmation('whatever');
     expect(options.length).toBeGreaterThanOrEqual(2);
     expect(options.some((o) => o.value === 'cancel')).toBe(true);
+  });
+});
+
+/**
+ * 对等派单：设备之间互相派活，调度中心只做转发。
+ *
+ * 这一组守的是「谁有资格派单」和「进度一定要回到发起方」两件事：
+ *   - 没握手的连接不能派单（不能靠消息里自称的 id 冒充）
+ *   - 派给离线设备必须当场失败，不能假装成功让人干等
+ *   - 执行端的审批只发给发起方，调度中心不抢决定权
+ *   - 执行端断线，发起方必须立刻收到「失败」，不能永远停在运行中
+ */
+describe('对等派单', () => {
+  const dispatchRequest = (overrides: Record<string, unknown> = {}) => ({
+    t: 'dispatch.request' as const,
+    requestId: 'req-1',
+    targetDeviceId: '',
+    prompt: '把桌面文件列一下',
+    title: '列目录',
+    ...overrides,
+  });
+
+  /** 拉起两台已经配好对的设备 */
+  function twoDevices(callbacks: IHubCoreCallbacks = {}) {
+    const harness = makeHarness(callbacks);
+    const a = pairDevice(harness, 'LAPTOP');
+    const b = pairDevice(harness, 'BOOK');
+    return {
+      harness,
+      aConnection: a.connection,
+      aDeviceId: a.helloOk?.deviceId ?? '',
+      bConnection: b.connection,
+      bDeviceId: b.helloOk?.deviceId ?? '',
+    };
+  }
+
+  it('A 能派给 B：B 收到任务，A 收到受理结果和同款 taskId', () => {
+    const { harness, aConnection, bConnection, bDeviceId } = twoDevices();
+
+    const accepted = harness.core.handleMessage(aConnection, dispatchRequest({ targetDeviceId: bDeviceId }));
+
+    expect(accepted).toBe(true);
+    const taskDispatch = bConnection.lastOfType('task.dispatch');
+    expect(taskDispatch?.prompt).toBe('把桌面文件列一下');
+
+    const result = aConnection.lastOfType('dispatch.result');
+    expect(result?.ok).toBe(true);
+    expect(result?.taskId).toBe(taskDispatch?.taskId);
+    expect(result?.deviceName).toBe('BOOK');
+  });
+
+  it('派给离线设备当场失败，不会让发起方干等', () => {
+    const { harness, aConnection, bConnection, bDeviceId } = twoDevices();
+    harness.core.handleDisconnect(bConnection.id);
+
+    harness.core.handleMessage(aConnection, dispatchRequest({ targetDeviceId: bDeviceId }));
+
+    const result = aConnection.lastOfType('dispatch.result');
+    expect(result?.ok).toBe(false);
+    expect(result?.error).toContain('离线');
+  });
+
+  it('派给自己被拒绝', () => {
+    const { harness, aConnection, aDeviceId } = twoDevices();
+
+    harness.core.handleMessage(aConnection, dispatchRequest({ targetDeviceId: aDeviceId }));
+
+    expect(aConnection.lastOfType('dispatch.result')?.ok).toBe(false);
+  });
+
+  it('没有握手的连接不能派单——身份只能来自连接，不能信消息里自称的 id', () => {
+    const { harness, bDeviceId } = twoDevices();
+    const stranger = harness.next();
+
+    const handled = harness.core.handleMessage(stranger, dispatchRequest({ targetDeviceId: bDeviceId }));
+
+    expect(handled).toBe(false);
+    expect(stranger.sent).toHaveLength(0);
+  });
+
+  it('执行端的进度会镜像回发起方', () => {
+    const { harness, aConnection, bConnection, bDeviceId } = twoDevices();
+    harness.core.handleMessage(aConnection, dispatchRequest({ targetDeviceId: bDeviceId }));
+    const taskId = bConnection.lastOfType('task.dispatch')?.taskId ?? '';
+    aConnection.sent.length = 0;
+
+    harness.core.handleMessage(bConnection, { t: 'task.accepted', taskId, conversationId: 'conv-1' });
+    harness.core.handleMessage(bConnection, { t: 'task.event', taskId, seq: 1, kind: 'log', text: '正在读文件' });
+    harness.core.handleMessage(bConnection, { t: 'task.done', taskId, conversationId: 'conv-1', summary: '好了' });
+
+    const mirrors = aConnection.sent.filter((item) => item.t === 'task.mirror');
+    expect(mirrors.map((item) => item.status)).toEqual(['running', undefined, 'done']);
+    const eventMirror = mirrors[1] as Extract<THubToAgentMessage, { t: 'task.mirror' }>;
+    expect(eventMirror.event?.text).toBe('正在读文件');
+    // 执行端的名字要带回去，发起方不用再查一次设备表
+    expect(eventMirror.deviceName).toBe('BOOK');
+  });
+
+  it('审批只发给发起方，调度中心不抢决定权', () => {
+    const approvals: string[] = [];
+    const { harness, aConnection, bConnection, bDeviceId } = twoDevices({
+      onApprovalRequest: (_deviceId, message) => approvals.push(message.approvalId),
+    });
+    harness.core.handleMessage(aConnection, dispatchRequest({ targetDeviceId: bDeviceId }));
+    const taskId = bConnection.lastOfType('task.dispatch')?.taskId ?? '';
+
+    harness.core.handleMessage(bConnection, {
+      t: 'approval.request',
+      approvalId: 'ap-1',
+      taskId,
+      callId: 'call-1',
+      summary: '要执行 rm -rf',
+      options: [{ value: 'proceed_once', label: '允许一次' }],
+    });
+
+    expect(aConnection.lastOfType('approval.mirror')?.approvalId).toBe('ap-1');
+    expect(approvals).toEqual([]);
+  });
+
+  it('发起方的审批决定能转发到执行端', () => {
+    const { harness, aConnection, bConnection, bDeviceId } = twoDevices();
+    harness.core.handleMessage(aConnection, dispatchRequest({ targetDeviceId: bDeviceId }));
+    const taskId = bConnection.lastOfType('task.dispatch')?.taskId ?? '';
+    harness.core.handleMessage(bConnection, {
+      t: 'approval.request',
+      approvalId: 'ap-1',
+      taskId,
+      callId: 'call-1',
+      summary: '要执行 rm -rf',
+      options: [{ value: 'proceed_once', label: '允许一次' }],
+    });
+
+    harness.core.handleMessage(aConnection, { t: 'approval.decide.request', approvalId: 'ap-1', outcome: 'cancel' });
+
+    const decision = bConnection.lastOfType('approval.decision');
+    expect(decision?.outcome).toBe('cancel');
+    expect(decision?.callId).toBe('call-1');
+  });
+
+  it('发起方能取消自己派出去的任务，但取消不了别人的', () => {
+    const { harness, aConnection, bConnection, bDeviceId } = twoDevices();
+    harness.core.handleMessage(aConnection, dispatchRequest({ targetDeviceId: bDeviceId }));
+    const taskId = bConnection.lastOfType('task.dispatch')?.taskId ?? '';
+
+    // B 自己去取消 A 派的活 —— 应该被静默忽略
+    harness.core.handleMessage(bConnection, { t: 'task.cancel.request', taskId });
+    expect(bConnection.lastOfType('task.cancel')).toBeUndefined();
+
+    harness.core.handleMessage(aConnection, { t: 'task.cancel.request', taskId });
+    expect(bConnection.lastOfType('task.cancel')?.taskId).toBe(taskId);
+  });
+
+  it('执行端断线，发起方立刻收到失败而不是永远转圈', () => {
+    const { harness, aConnection, bConnection, bDeviceId } = twoDevices();
+    harness.core.handleMessage(aConnection, dispatchRequest({ targetDeviceId: bDeviceId }));
+    const taskId = bConnection.lastOfType('task.dispatch')?.taskId ?? '';
+    aConnection.sent.length = 0;
+
+    harness.core.handleDisconnect(bConnection.id);
+
+    const mirror = aConnection.lastOfType('task.mirror');
+    expect(mirror?.taskId).toBe(taskId);
+    expect(mirror?.status).toBe('failed');
+  });
+
+  it('设备表快照推给每条连接，并且各自剔掉自己', () => {
+    const { harness, aConnection, bConnection } = twoDevices();
+
+    const snapshotForA = aConnection.lastOfType('devices.snapshot');
+    const snapshotForB = bConnection.lastOfType('devices.snapshot');
+
+    expect(snapshotForA?.devices.map((item) => item.name)).toEqual(['BOOK']);
+    expect(snapshotForB?.devices.map((item) => item.name)).toEqual(['LAPTOP']);
+    expect(harness.core.listDevices()).toHaveLength(2);
+  });
+});
+
+/**
+ * 新增的对等派单消息必须过得了解析器。
+ *
+ * 这条看着像废话，但它守的是一个真实的坑：解析器是「不认识的类型直接丢弃」，
+ * 所以一旦漏加一个 case，功能不会报错，只会**安静地什么都不发生** ——
+ * 排查起来比崩溃难十倍。
+ */
+describe('对等派单消息的解析', () => {
+  it('执行端能解析 dispatch.request', () => {
+    const decoded = decodeAgentMessage({
+      t: 'dispatch.request',
+      requestId: 'req-1',
+      targetDeviceId: 'dev-2',
+      prompt: '做事',
+      title: '标题',
+    });
+    expect(decoded.ok).toBe(true);
+  });
+
+  it('发起方能解析 devices.snapshot 与 dispatch.result', () => {
+    const snapshot = decodeHubMessage({
+      t: 'devices.snapshot',
+      devices: [
+        {
+          deviceId: 'dev-2',
+          name: 'BOOK',
+          online: true,
+          busy: 0,
+          lastStatus: 'ready',
+          capabilities: { platform: 'darwin', hostname: 'book.local', skills: [], workspaces: [] },
+        },
+      ],
+    });
+    expect(snapshot.ok).toBe(true);
+
+    const result = decodeHubMessage({
+      t: 'dispatch.result',
+      requestId: 'req-1',
+      ok: true,
+      taskId: 'task_1',
+      deviceName: 'BOOK',
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it('task.mirror 的事件字段残缺时会被拒绝，而不是带着半截数据往下走', () => {
+    const bad = decodeHubMessage({ t: 'task.mirror', taskId: 'task_1', event: { seq: 1, kind: 'log' } });
+    expect(bad.ok).toBe(false);
+  });
+
+  it('派单请求缺 prompt 时被拒绝', () => {
+    const bad = decodeAgentMessage({ t: 'dispatch.request', requestId: 'r', targetDeviceId: 'd', title: 't' });
+    expect(bad.ok).toBe(false);
+  });
+
+  it('线上跑的是文本：decodeFrame 才做 JSON.parse，decodeAgentMessage 只吃对象', () => {
+    // 这条是给「以后再加消息类型」的人看的：两个入口分工不同，
+    // 把 JSON 字符串塞给 decodeAgentMessage 会一路 not-an-object 静默失败。
+    const text = JSON.stringify({
+      t: 'dispatch.request',
+      requestId: 'r',
+      targetDeviceId: 'd',
+      prompt: 'p',
+      title: 't',
+    });
+    expect(decodeFrame(text, 'agent-to-hub').ok).toBe(true);
+    expect(decodeAgentMessage(text).ok).toBe(false);
+    expect(decodeFrame('{', 'agent-to-hub')).toMatchObject({ ok: false, reason: 'invalid-json' });
   });
 });

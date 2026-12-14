@@ -14,6 +14,7 @@
  */
 
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 
 import { ipcBridge } from '@/common';
@@ -23,6 +24,7 @@ import { getDataPath } from '@process/utils';
 import { AgentHost } from '@process/ai8hub/agentHost';
 import { HubHost } from '@process/ai8hub/hubHost';
 import { HUB_DEFAULT_PORT, LOCAL_ENVIRONMENT_ID } from '@/common/ai8hub/protocol';
+import type { ITaskMirrorMessage } from '@/common/ai8hub/protocol';
 import type {
   IAgentView,
   IApprovalRequest,
@@ -75,10 +77,22 @@ class Ai8EnvironmentService {
     name: 'AI8 调度中心',
   };
   private tasks = new Map<string, IDispatchTask>();
+  /**
+   * 哪些任务是「我派给别人的」（对等派单）。
+   *
+   * 这些任务的状态和事件来自调度中心的镜像，而不是执行端直连上报；
+   * 取消和审批也要走调度中心转发。用一个 Set 记着，好在两个入口处分流。
+   */
+  private readonly peerTaskIds = new Set<string>();
   private bindings = new Map<string, IConversationEnvironmentBinding>();
 
   private hub: HubHost | null = null;
   private agent: AgentHost | null = null;
+  /**
+   * 「调度中心本机」这个自注册的执行端（只连 127.0.0.1）。
+   * 有它，别的机器才能把活派到开着调度中心的这台机器上。
+   */
+  private selfAgent: AgentHost | null = null;
   private taskStoreDirty = false;
   private saveTimer: NodeJS.Timeout | null = null;
   private approvalSeq = 0;
@@ -106,6 +120,18 @@ class Ai8EnvironmentService {
         onTaskDone: (message) => this.markTaskDone(message.taskId, message.conversationId),
         onTaskFailed: (message) => this.markTaskFailed(message.taskId, message.reason),
         onApprovalRequest: (message) => this.rememberApproval(message),
+        // 别人派的活跑到我头上时的镜像回调只在「我是发起方」时才用得上，
+        // 所以这里两个都只是把状态记到本机的任务表里。
+        onRemoteTaskMirror: (message) => this.applyTaskMirror(message),
+        onRemoteApproval: (message) =>
+          this.rememberApproval({
+            approvalId: message.approvalId,
+            taskId: message.taskId,
+            callId: message.callId,
+            msgId: message.msgId,
+            summary: message.summary,
+            options: message.options,
+          }),
       },
     });
 
@@ -119,6 +145,7 @@ class Ai8EnvironmentService {
   }
 
   dispose(): void {
+    this.stopSelfAgent();
     this.agent?.dispose();
     this.agent = null;
     void this.hub?.stop();
@@ -131,7 +158,10 @@ class Ai8EnvironmentService {
   // -------------------------------------------------------------------------
 
   getOverview(): IAi8Overview {
-    const devices = this.hub?.listDevices() ?? [];
+    const selfId = this.selfDeviceId;
+    // 设置页的设备表也把「调度中心本机」藏掉：管理列表里出现一个自己
+    // 只会让人以为多配了一台机器。它照样在 snapshot 里发给别的机器。
+    const devices = (this.hub?.listDevices() ?? []).filter((item) => item.deviceId !== selfId);
     return {
       hub: this.getHubView(),
       agent: this.agent?.getView() ?? {
@@ -140,11 +170,44 @@ class Ai8EnvironmentService {
         deviceName: defaultDeviceName(),
         busy: 0,
       },
-      environments: this.listEnvironments(devices),
+      environments: this.listEnvironments(this.deviceViews()),
       devices,
       pairingCodes: this.hub?.listPairingCodes() ?? [],
       tasks: this.listTasks(),
     };
+  }
+
+  /**
+   * 可派单的设备：本机开着调度中心就用它自己的设备表，
+   * 否则用「我连的那台调度中心推给我的快照」。
+   *
+   * 两者取其一而不是合并，是因为一台机器同时当调度中心又当别人的设备属于
+   * 罕见配置，合并出来的重复项（同一个设备两套 id）比省下的这点代码更麻烦。
+   * 真的是这种配置时，以本机调度中心为准。
+   */
+  private deviceViews(): IDeviceView[] {
+    if (this.hub?.running) {
+      const selfId = this.selfDeviceId;
+      // 「调度中心本机」不让本机用户自己选：本机有「本机」这个选项，
+      // 再来一个绕回环的副本只会让人困惑。
+      return this.hub.listDevices().filter((item) => item.deviceId !== selfId);
+    }
+    const remote = this.agent?.getRemoteDevices() ?? [];
+    return remote.map((item) => ({
+      deviceId: item.deviceId,
+      name: item.name,
+      // 快照里带了 platform/hostname（agent 握手时上报的），直接用
+      platform: item.capabilities.platform,
+      hostname: item.capabilities.hostname,
+      online: item.online,
+      busy: item.busy,
+      lastStatus: item.lastStatus,
+      capabilities: item.capabilities,
+      // 快照里没有配对时间/心跳时间，这两个字段只影响「最近在线」的展示，
+      // 对派单没有影响，所以给 0 而不是编一个假值。
+      pairedAt: 0,
+      lastSeenAt: 0,
+    }));
   }
 
   private getHubView(): IHubView {
@@ -246,16 +309,69 @@ class Ai8EnvironmentService {
     // 会让用户每次开机都看到一次失败。
     this.hubConfig.enabled = result.ok;
     this.saveHubConfig();
+    if (result.ok) await this.ensureSelfAgent();
     this.notifyChanged();
     return this.getHubView();
   }
 
   async stopHub(): Promise<IHubView> {
+    this.stopSelfAgent();
     if (this.hub) await this.hub.stop();
     this.hubConfig.enabled = false;
     this.saveHubConfig();
     this.notifyChanged();
     return this.getHubView();
+  }
+
+  /**
+   * 让「跑着调度中心的那台机器」也成为一个**可被派单的设备**。
+   *
+   * 不做这件事的话会有一个很别扭的缺口：从别的机器能派给任何设备，
+   * 唯独派不到调度中心自己那台 —— 而那恰恰是最常见的用法。
+   *
+   * 做法是开一个只连本地回环的 AgentHost，走**同一条**执行代码路径。
+   * 刻意不另写一套「本地执行」逻辑：两套逻辑早晚会分叉，然后出现
+   * 「本机能跑、别的机器跑不了」这种最难查的问题。
+   *
+   * 用独立的 dataDir，避免和用户自己手动配置的「我作为别人的设备」
+   * 互相覆盖凭证。
+   */
+  private async ensureSelfAgent(): Promise<void> {
+    if (this.selfAgent) return;
+    const hubUrl = `ws://127.0.0.1:${this.getHubView().port || HUB_DEFAULT_PORT}`;
+    const agent = new AgentHost({
+      dataDir: path.join(this.dataDir, 'self-agent'),
+      callbacks: { onViewChanged: () => this.notifyChanged() },
+    });
+    this.selfAgent = agent;
+    const deviceName = `${os.hostname()}（调度中心本机）`;
+    agent.configure({ enabled: true, hubUrl, deviceName });
+    if (agent.token) {
+      // 之前配对过，直接重连（凭证在 self-agent 目录里）
+      agent.connect();
+      return;
+    }
+    const pairing = this.hub?.createPairingCode();
+    if (!pairing) {
+      console.warn('[ai8] 调度中心本机自注册失败：拿不到配对码');
+      return;
+    }
+    agent.connect(pairing.code);
+  }
+
+  private stopSelfAgent(): void {
+    this.selfAgent?.dispose();
+    this.selfAgent = undefined;
+  }
+
+  /**
+   * 本机在调度中心里的那个「自己」的 deviceId。
+   *
+   * 要用它把「调度中心本机」从**本机**的设备下拉里剔掉：它对本机用户是多余的
+   * （直接用「本机」就行），但对别的机器必须可见。
+   */
+  private get selfDeviceId(): string | undefined {
+    return this.selfAgent?.getView().deviceId;
   }
 
   createPairingCode(): IPairingCodeView | null {
@@ -294,18 +410,30 @@ class Ai8EnvironmentService {
    * 本机环境不经过 hub —— 直接返回错误，让调用方走正常的本地发送逻辑。
    * 硬把「本机」也塞进网络路径只会让本机任务莫名其妙多一层依赖。
    */
-  dispatch(params: IDispatchParams): { ok: true; task: IDispatchTask } | { ok: false; error: string } {
+  dispatch(params: IDispatchParams): Promise<{ ok: true; task: IDispatchTask } | { ok: false; error: string }> {
     if (params.environmentId === LOCAL_ENVIRONMENT_ID) {
-      return { ok: false, error: '本机环境不需要远程派单' };
+      return Promise.resolve({ ok: false, error: '本机环境不需要远程派单' });
     }
     const prompt = params.prompt.trim();
-    if (!prompt) return { ok: false, error: '任务内容是空的' };
-    if (!this.hub?.running) return { ok: false, error: '调度中心没有启动' };
+    if (!prompt) return Promise.resolve({ ok: false, error: '任务内容是空的' });
 
     const deviceId = params.environmentId.startsWith('env_') ? params.environmentId.slice(4) : '';
-    if (!deviceId) return { ok: false, error: '未知的执行环境' };
+    if (!deviceId) return Promise.resolve({ ok: false, error: '未知的执行环境' });
 
-    const device = this.hub.listDevices().find((item) => item.deviceId === deviceId);
+    // 本机跑着调度中心 → 直连派单；否则说明我是**别人**的设备，
+    // 要把请求交给那台调度中心去转（对等派单）。
+    if (this.hub?.running) return Promise.resolve(this.dispatchThroughLocalHub(params, prompt, deviceId));
+    return this.dispatchThroughPeerHub(params, prompt, deviceId);
+  }
+
+  private dispatchThroughLocalHub(
+    params: IDispatchParams,
+    prompt: string,
+    deviceId: string
+  ): { ok: true; task: IDispatchTask } | { ok: false; error: string } {
+    const hub = this.hub;
+    if (!hub) return { ok: false, error: '调度中心没有启动' };
+    const device = hub.listDevices().find((item) => item.deviceId === deviceId);
     if (!device) return { ok: false, error: '这台设备已经解绑了' };
     if (!device.online) return { ok: false, error: `${device.name} 当前不在线` };
 
@@ -334,7 +462,7 @@ class Ai8EnvironmentService {
       events: [],
     };
 
-    const sent = this.hub.dispatch(deviceId, {
+    const sent = hub.dispatch(deviceId, {
       t: 'task.dispatch',
       taskId,
       prompt,
@@ -350,14 +478,72 @@ class Ai8EnvironmentService {
     return { ok: true, task };
   }
 
+  /**
+   * 对等派单：本机不是调度中心，请调度中心把任务转给目标设备。
+   *
+   * taskId 由**调度中心**分配（它是协调方，两边必须用同一个 id，
+   * 否则镜像回来的进度对不上），所以这里必须等它答复 —— 这也是
+   * `dispatch` 从同步改成异步的唯一原因。
+   */
+  private async dispatchThroughPeerHub(
+    params: IDispatchParams,
+    prompt: string,
+    deviceId: string
+  ): Promise<{ ok: true; task: IDispatchTask } | { ok: false; error: string }> {
+    const agent = this.agent;
+    if (!agent) return { ok: false, error: '本机既不是调度中心，也没有连上调度中心' };
+    const target = agent.getRemoteDevices().find((item) => item.deviceId === deviceId);
+    if (!target) return { ok: false, error: '这台设备已经解绑了，或者不在当前调度中心下' };
+    if (!target.online) return { ok: false, error: `${target.name} 当前不在线` };
+
+    const result = await agent.requestDispatch({
+      targetDeviceId: deviceId,
+      prompt,
+      title: (params.title ?? prompt.slice(0, 40)).slice(0, 120),
+      cwd: params.cwd,
+    });
+    if (!result.ok || !result.taskId) {
+      return { ok: false, error: result.error ?? '调度中心拒绝了这次派单' };
+    }
+
+    const now = Date.now();
+    const task: IDispatchTask = {
+      taskId: result.taskId,
+      environmentId: params.environmentId,
+      deviceId,
+      deviceName: result.deviceName ?? target.name,
+      title: (params.title ?? prompt.slice(0, 40)).slice(0, 120),
+      prompt,
+      cwd: params.cwd,
+      status: 'dispatched',
+      createdAt: now,
+      updatedAt: now,
+      originConversationId: params.originConversationId,
+      events: [],
+    };
+    this.tasks.set(result.taskId, task);
+    // 记下来，取消和审批要知道该往哪儿发
+    this.peerTaskIds.add(result.taskId);
+    this.trimTasks();
+    this.scheduleTaskSave();
+    this.notifyChanged();
+    return { ok: true, task };
+  }
+
   cancelTask(taskId: string): boolean {
     const task = this.tasks.get(taskId);
     if (!task || !task.deviceId) return false;
     if (['done', 'failed', 'cancelled'].includes(task.status)) return false;
-    this.hub?.cancel(task.deviceId, { t: 'task.cancel', taskId });
+    if (this.peerTaskIds.has(taskId)) {
+      // 对等派单的任务：取消要经调度中心转给真正在跑的那台机器
+      this.agent?.cancelRemoteTask(taskId);
+    } else {
+      this.hub?.cancel(task.deviceId, { t: 'task.cancel', taskId });
+    }
     task.status = 'cancelled';
     task.updatedAt = Date.now();
     this.appendEvent(taskId, 'status', '已被你取消');
+    this.peerTaskIds.delete(taskId);
     return true;
   }
 
@@ -367,6 +553,13 @@ class Ai8EnvironmentService {
     const task = this.tasks.get(request.taskId);
     if (!task || !task.deviceId) return false;
     this.pendingApprovals.delete(approvalId);
+    if (this.peerTaskIds.has(request.taskId)) {
+      // 对等派单：决定经调度中心回传到真正在跑任务的那台机器上
+      this.agent?.decideRemoteApproval(approvalId, outcome);
+      this.appendEvent(request.taskId, 'status', `已回传确认：${outcome}`);
+      this.notifyChanged();
+      return true;
+    }
     const sent = this.hub?.decide(task.deviceId, {
       t: 'approval.decision',
       approvalId,
@@ -407,6 +600,36 @@ class Ai8EnvironmentService {
     task.error = reason;
     task.updatedAt = Date.now();
     this.appendEvent(taskId, 'status', `任务失败：${reason}`);
+  }
+
+  /**
+   * 处理调度中心镜像回来的进度。
+   *
+   * 这条路径只对**我派给别人**的任务生效（对等派单）。普通任务的状态来自
+   * 执行端直接上报，不经过这里 —— 所以这里是「找不到就忽略」，不是错误。
+   */
+  private applyTaskMirror(message: ITaskMirrorMessage): void {
+    const task = this.tasks.get(message.taskId);
+    if (!task) return;
+    if (message.deviceName) task.deviceName = message.deviceName;
+    if (message.status) {
+      task.status = message.status;
+      task.updatedAt = Date.now();
+    }
+    if (message.event) {
+      // 镜像事件不带序号语义（调度中心那边只给了一个近似值），
+      // 直接用本地累加，保证界面上的顺序稳定。
+      this.appendEvent(message.taskId, message.event.kind, message.event.text);
+    }
+    if (message.status === 'done' || message.status === 'failed') {
+      this.peerTaskIds.delete(message.taskId);
+      // 任务已经结束，相关的待审批也一并作废，否则界面上会挂着永远点不动的按钮
+      for (const [approvalId, request] of this.pendingApprovals) {
+        if (request.taskId === message.taskId) this.pendingApprovals.delete(approvalId);
+      }
+      this.scheduleTaskSave();
+      this.notifyChanged();
+    }
   }
 
   private appendEvent(taskId: string, kind: string, text: string): void {
