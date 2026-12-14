@@ -65,6 +65,9 @@ export interface IRemoteEnvironmentButtonProps {
 const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conversationId }) => {
   const { t } = useTranslation();
   const isDesktop = Boolean(window.electronAPI);
+  // 单元测试里的 ipcBridge 是局部 mock，可能没挂 ai8Environment —— 这里当可选对待，
+  // 拿不到就当「没有配对设备」，组件返回 null，别让一个聊天框里的图标把测试炸掉。
+  const envApi = ipcBridge.ai8Environment as typeof ipcBridge.ai8Environment | undefined;
 
   const [visible, setVisible] = useState(false);
   const [overview, setOverview] = useState<IAi8Overview | null>(null);
@@ -77,12 +80,9 @@ const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conv
   const [localTaskIds, setLocalTaskIds] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
-    if (!isDesktop) return;
+    if (!isDesktop || !envApi?.overview || !envApi.listApprovals) return;
     try {
-      const [next, pending] = await Promise.all([
-        ipcBridge.ai8Environment.overview.invoke(),
-        ipcBridge.ai8Environment.listApprovals.invoke(),
-      ]);
+      const [next, pending] = await Promise.all([envApi.overview.invoke(), envApi.listApprovals.invoke()]);
       setOverview(next ?? null);
       setApprovals(pending ?? []);
     } catch (error) {
@@ -90,18 +90,18 @@ const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conv
       // 否则一台设备掉线就能把聊天界面刷成一片红。
       console.warn('[ai8] 读取执行环境状态失败', error);
     }
-  }, [isDesktop]);
+  }, [envApi, isDesktop]);
 
   useEffect(() => {
-    if (!isDesktop) return;
+    if (!isDesktop || !envApi?.changed?.on) return;
     void refresh();
-    const unsubscribe = ipcBridge.ai8Environment.changed.on(() => {
+    const unsubscribe = envApi.changed.on(() => {
       void refresh();
     });
     return () => {
       unsubscribe?.();
     };
-  }, [isDesktop, refresh]);
+  }, [envApi, isDesktop, refresh]);
 
   /** 只列「设备」类环境。本机单独作为一个选项，云端沙箱还没做，不占位置。 */
   const deviceEnvironments = useMemo(
@@ -127,9 +127,9 @@ const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conv
 
   // 恢复这个对话上次选的执行环境
   useEffect(() => {
-    if (!isDesktop || !conversationId) return;
+    if (!isDesktop || !conversationId || !envApi?.getBinding) return;
     let alive = true;
-    void ipcBridge.ai8Environment.getBinding
+    void envApi.getBinding
       .invoke({ conversationId })
       .then((bound) => {
         if (alive && bound) setEnvironmentId(bound);
@@ -140,7 +140,7 @@ const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conv
     return () => {
       alive = false;
     };
-  }, [conversationId, isDesktop]);
+  }, [conversationId, envApi, isDesktop]);
 
   const activeEnvironment = useMemo(
     () => deviceEnvironments.find((item) => item.id === environmentId),
@@ -168,16 +168,16 @@ const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conv
     (value: string) => {
       setEnvironmentId(value);
       // 新对话还没有 conversationId，选中的环境只在本弹层里生效
-      if (!conversationId) return;
+      if (!conversationId || !envApi?.clearBinding || !envApi.bindConversation) return;
       const action =
         value === LOCAL_ENVIRONMENT_ID
-          ? ipcBridge.ai8Environment.clearBinding.invoke({ conversationId })
-          : ipcBridge.ai8Environment.bindConversation.invoke({ conversationId, environmentId: value });
+          ? envApi.clearBinding.invoke({ conversationId })
+          : envApi.bindConversation.invoke({ conversationId, environmentId: value });
       void action.catch((error: unknown) => {
         console.warn('[ai8] 保存执行环境绑定失败', error);
       });
     },
-    [conversationId]
+    [conversationId, envApi]
   );
 
   const handleSend = useCallback(async () => {
@@ -186,9 +186,10 @@ const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conv
       Message.warning(t('settings.environment.remote.needPrompt', { defaultValue: '先写点任务内容' }));
       return;
     }
+    if (!envApi?.dispatch) return;
     setSending(true);
     try {
-      const result = await ipcBridge.ai8Environment.dispatch.invoke({
+      const result = await envApi.dispatch.invoke({
         environmentId,
         prompt: text,
         originConversationId: conversationId,
@@ -209,23 +210,24 @@ const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conv
     } finally {
       setSending(false);
     }
-  }, [environmentId, conversationId, prompt, refresh, t]);
+  }, [envApi, environmentId, conversationId, prompt, refresh, t]);
 
   const handleCancel = useCallback(async () => {
-    if (!latestTask) return;
+    if (!latestTask || !envApi?.cancelTask) return;
     try {
-      await ipcBridge.ai8Environment.cancelTask.invoke({ taskId: latestTask.taskId });
+      await envApi.cancelTask.invoke({ taskId: latestTask.taskId });
       await refresh();
     } catch (error) {
       Message.error(error instanceof Error ? error.message : String(error));
     }
-  }, [latestTask, refresh]);
+  }, [envApi, latestTask, refresh]);
 
   const handleDecide = useCallback(
     async (approval: IApprovalRequest, value: string) => {
+      if (!envApi?.decideApproval) return;
       setDeciding(approval.approvalId);
       try {
-        await ipcBridge.ai8Environment.decideApproval.invoke({ approvalId: approval.approvalId, outcome: value });
+        await envApi.decideApproval.invoke({ approvalId: approval.approvalId, outcome: value });
         await refresh();
       } catch (error) {
         Message.error(error instanceof Error ? error.message : String(error));
@@ -233,11 +235,11 @@ const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conv
         setDeciding(null);
       }
     },
-    [refresh]
+    [envApi, refresh]
   );
 
   // 没有任何配对设备 → 整个图标不渲染，别打扰只有一台机器的用户
-  if (!isDesktop || deviceEnvironments.length === 0) return null;
+  if (!isDesktop || !envApi || deviceEnvironments.length === 0) return null;
 
   const title = t('settings.environment.remote.title', { defaultValue: '执行环境' });
   const tooltip = activeEnvironment ? `${title} · ${activeEnvironment.name}` : title;
