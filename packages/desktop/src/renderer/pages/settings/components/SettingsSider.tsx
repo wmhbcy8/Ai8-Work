@@ -144,8 +144,12 @@ const SettingsSider: React.FC<{ collapsed?: boolean; tooltipEnabled?: boolean }>
       about: { id: 'about', label: t('settings.about'), icon: <Info />, path: 'about' },
     };
 
-    // Start with ordered builtin IDs, hiding desktop-only tabs in browser mode
-    const result: SiderItem[] = BUILTIN_TAB_IDS.filter((id) => isDesktop || id !== 'pet').map((id) => builtinMap[id]);
+    // Start with ordered builtin IDs, hiding desktop-only tabs in browser mode.
+    // 末尾的 filter 是防御性的:顺序表和上面的明细表一旦不同步,map 会产出
+    // undefined,后面 `item.id` 就会把整个设置区炸掉(2026-12-14 真出过一次)。
+    const result: SiderItem[] = BUILTIN_TAB_IDS.filter((id) => isDesktop || id !== 'pet')
+      .map((id) => builtinMap[id])
+      .filter((item): item is SiderItem => Boolean(item));
 
     // Extension tabs with position anchoring
     const beforeMap = new Map<string, IExtensionSettingsTab[]>();

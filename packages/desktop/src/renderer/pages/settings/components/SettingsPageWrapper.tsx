@@ -21,6 +21,7 @@ import {
   Robot,
   System,
   Toolkit,
+  Transfer,
 } from '@icon-park/react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -78,6 +79,24 @@ export function getBuiltinSettingsNavItems(isDesktop: boolean, t: TranslateFn): 
       path: 'webui',
     },
     pet: { id: 'pet', label: t('pet.desktopPet'), icon: <Cat theme='outline' size='16' />, path: 'pet' },
+    server: {
+      id: 'server',
+      label: t('settings.server.title', { defaultValue: 'Servers' }),
+      icon: <LinkCloud theme='outline' size='16' />,
+      path: 'server',
+    },
+    environment: {
+      id: 'environment',
+      label: t('settings.environment.title', { defaultValue: 'Execution' }),
+      icon: <Computer theme='outline' size='16' />,
+      path: 'environment',
+    },
+    migration: {
+      id: 'migration',
+      label: t('settings.migration.title', { defaultValue: 'Migration' }),
+      icon: <Transfer theme='outline' size='16' />,
+      path: 'migration',
+    },
     system: { id: 'system', label: t('settings.system'), icon: <System theme='outline' size='16' />, path: 'system' },
     archived: {
       id: 'archived',
@@ -88,7 +107,12 @@ export function getBuiltinSettingsNavItems(isDesktop: boolean, t: TranslateFn): 
     about: { id: 'about', label: t('settings.about'), icon: <Info theme='outline' size='16' />, path: 'about' },
   };
 
-  return BUILTIN_TAB_IDS.map((id) => builtinMap[id]);
+  // 这里必须容错:BUILTIN_TAB_IDS 是「顺序表」,builtinMap 是「明细表」,两张表
+  // 曾经不同步过 —— 往顺序表里加了 server/environment/migration 却忘了加明细,
+  // 于是 map 出来一堆 undefined,下面 `result[i].id` 直接抛异常,
+  // **整个设置区的每一页都白屏**(不只是新加的那页)。教训:宁可少一个入口,
+  // 也不能让一张漏项的表把整个设置页炸掉。
+  return BUILTIN_TAB_IDS.map((id) => builtinMap[id]).filter((item): item is NavItem => Boolean(item));
 }
 
 const SettingsPageWrapper: React.FC<SettingsPageWrapperProps> = ({ children, className, contentClassName }) => {
