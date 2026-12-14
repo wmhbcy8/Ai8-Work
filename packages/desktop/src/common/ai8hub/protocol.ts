@@ -327,7 +327,25 @@ export type THubToAgentMessage =
 // 解析
 // ---------------------------------------------------------------------------
 
-export type TDecodeResult<T> = { ok: true; value: T } | { ok: false; reason: string };
+/**
+ * 解析结果，分三种，**不能合并成两种**：
+ *
+ * - `{ ok: true, value }` —— 认识的帧，正常处理。
+ * - `{ ok: true, ignored }` —— 结构合法但**类型不认识**（`ignored` 是那个类型名）。
+ *   必须安静忽略，绝不能断开。
+ * - `{ ok: false, reason }` —— 真的坏了（JSON 坏、认识的类型但字段残缺），值得断开。
+ *
+ * 第二种单独存在的理由，是踩过一次的坑：调度中心先升级、执行端还没升级时，
+ * 新加的帧类型（比如 devices.snapshot）会让老版本报「无法解析」并**主动断开连接**，
+ * 于是老机器陷入「连上 → 收到新帧 → 断开 → 重连」的死循环，
+ * 用户看到的就是「远程连不上」，而且升级之前一直连不上。
+ *
+ * 协议里加新消息类型是常态，所以「不认识就不理它」必须是默认行为。
+ *
+ * 注意：这三个分支只能靠 `in` 判别，本项目 tsconfig 下 `!result.ok` 不会收窄联合
+ * （既有代码里已有同样注释），所以别写 `result.value` 在 `ok` 检查之后还指望能过。
+ */
+export type TDecodeResult<T> = { ok: true; value: T } | { ok: true; ignored: string } | { ok: false; reason: string };
 
 const fail = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
 
@@ -455,7 +473,8 @@ export function decodeAgentMessage(raw: unknown): TDecodeResult<TAgentToHubMessa
       return { ok: true, value: raw as unknown as IPongMessage };
     }
     default:
-      return fail(`unknown-type:${String(t)}`);
+      // 见 TDecodeResult 的注释：不认识的类型是「忽略」，不是「出错」。
+      return { ok: true, ignored: String(t) };
   }
 }
 
@@ -552,7 +571,8 @@ export function decodeHubMessage(raw: unknown): TDecodeResult<THubToAgentMessage
       return { ok: true, value: raw as unknown as IApprovalMirrorMessage };
     }
     default:
-      return fail(`unknown-type:${String(t)}`);
+      // 同上：不认识就忽略。老执行端收到新调度中心的帧不能因此断连。
+      return { ok: true, ignored: String(t) };
   }
 }
 

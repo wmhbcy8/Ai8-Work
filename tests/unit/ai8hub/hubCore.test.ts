@@ -420,10 +420,12 @@ describe('配对码格式', () => {
 });
 
 describe('协议解析的防御性', () => {
-  it('非对象 / 缺字段 / 未知类型都被拒绝', () => {
+  it('非对象 / 缺字段被拒绝，未知类型只被忽略', () => {
     expect(decodeAgentMessage(null).ok).toBe(false);
     expect(decodeAgentMessage([]).ok).toBe(false);
-    expect(decodeAgentMessage({ t: 'nope' }).ok).toBe(false);
+    // 未知类型**不算拒绝**：它是「忽略」。以前这里是 ok:false，导致版本错配时
+    // 老版本主动断连（见「版本错配时的前向兼容」那组测试）。
+    expect(decodeAgentMessage({ t: 'nope' })).toMatchObject({ ok: true, ignored: 'nope' });
     expect(decodeAgentMessage({ t: 'hello', v: 1 }).ok).toBe(false);
     expect(decodeAgentMessage({ t: 'heartbeat' }).ok).toBe(false);
   });
@@ -749,5 +751,33 @@ describe('对等派单消息的解析', () => {
     expect(decodeFrame(text, 'agent-to-hub').ok).toBe(true);
     expect(decodeAgentMessage(text).ok).toBe(false);
     expect(decodeFrame('{', 'agent-to-hub')).toMatchObject({ ok: false, reason: 'invalid-json' });
+  });
+});
+
+describe('版本错配时的前向兼容', () => {
+  // 真实事故：调度中心先升级到 2.1.81，开始推 devices.snapshot，
+  // 另一台还在 2.1.80 的机器解析失败后**主动断开**，
+  // 于是陷入「连上→收到新帧→断开→重连」，用户看到的是「远程连不上」。
+  //
+  // 结论：不认识的类型必须被忽略，不能算解析失败。
+
+  it('执行端忽略不认识的 hub→agent 类型，而不是报错', () => {
+    const decoded = decodeFrame(JSON.stringify({ t: 'some.future.frame', x: 1 }), 'hub-to-agent');
+    expect(decoded).toMatchObject({ ok: true, ignored: 'some.future.frame' });
+  });
+
+  it('调度中心忽略不认识的 agent→hub 类型', () => {
+    const decoded = decodeFrame(JSON.stringify({ t: 'some.future.frame' }), 'agent-to-hub');
+    expect(decoded).toMatchObject({ ok: true, ignored: 'some.future.frame' });
+  });
+
+  it('认识的类型不会走忽略分支，字段残缺仍按各自校验处理', () => {
+    const decoded = decodeFrame(JSON.stringify({ t: 'task.mirror', taskId: 'x' }), 'hub-to-agent');
+    expect('ignored' in decoded).toBe(false);
+    expect('reason' in decoded).toBe(false);
+  });
+
+  it('坏 JSON 依然是硬失败', () => {
+    expect(decodeFrame('not json', 'hub-to-agent').ok).toBe(false);
   });
 });

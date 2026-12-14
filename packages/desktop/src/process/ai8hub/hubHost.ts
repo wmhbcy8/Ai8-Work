@@ -262,12 +262,15 @@ export class HubHost {
       }
       const text = data.toString();
       const decoded = decodeFrame(text, 'agent-to-hub');
-      if (!decoded.ok) {
-        // 用 'reason' in 而不是靠 !decoded.ok 收窄：这个联合在本项目的 tsconfig
-        // 下不被识别为可辨识联合，直接取字段会报 TS2339。
-        const reason = 'reason' in decoded ? decoded.reason : 'unknown';
-        console.warn('[ai8-hub] bad frame', reason);
-        socket.close(1008, `bad frame: ${reason}`);
+      if ('ignored' in decoded) {
+        // 执行端比调度中心新，发了还不认识的类型：忽略，但连接必须留着。
+        console.warn('[ai8-hub] ignoring unknown frame type', decoded.ignored);
+        return;
+      }
+      if ('reason' in decoded) {
+        // 只有「真的坏了」才断：JSON 坏、或者认识的类型字段残缺。
+        console.warn('[ai8-hub] bad frame', decoded.reason);
+        socket.close(1008, `bad frame: ${decoded.reason}`);
         return;
       }
       const keep = this.core.handleMessage(connection, decoded.value);

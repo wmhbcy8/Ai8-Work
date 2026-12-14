@@ -338,10 +338,20 @@ export class AgentHost {
 
     socket.on('message', (data) => {
       const decoded = decodeFrame(data.toString(), 'hub-to-agent');
-      if (!decoded.ok) {
-        const reason = 'reason' in decoded ? decoded.reason : 'unknown';
-        // 收到看不懂的帧不能装作没看见：说明两端协议不一致，断开重来更安全。
-        this.lastError = `调度中心发来无法解析的帧：${reason}`;
+      if ('ignored' in decoded) {
+        // 调度中心比本机新，发了还不认识的帧类型（例如先升级了调度中心、
+        // 执行端还是老版本时的 devices.snapshot）。
+        //
+        // 这里**必须**忽略而不是断连：断连会让老机器陷入
+        // 「连上 → 收到新帧 → 断开 → 重连」的循环，用户看到的现象就是
+        // 「远程一直连不上」，而且在新版本装好之前永远连不上。
+        // 老版本不认识新功能，安静地少一个功能，比彻底断线好得多。
+        console.warn('[ai8-agent] ignoring unknown frame type', decoded.ignored);
+        return;
+      }
+      if ('reason' in decoded) {
+        // 只有真坏了才断：JSON 坏、或者认识的类型字段残缺 —— 那是两端协议真不一致。
+        this.lastError = `调度中心发来无法解析的帧：${decoded.reason}`;
         this.emitView();
         socket.close();
         return;
