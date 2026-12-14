@@ -1597,6 +1597,17 @@
       "done": "Done",
       "failed": "Failed",
       "cancelled": "Cancelled"
+    },
+    "remote": {
+      "title": "Execution",
+      "local": "This machine",
+      "offline": "offline",
+      "hintRemote": "The task runs on {{name}}, using that machine’s models and files",
+      "taskPlaceholder": "Describe the task to run on that machine…",
+      "send": "Dispatch",
+      "sent": "Dispatched",
+      "needPrompt": "Write the task first",
+      "cancel": "Cancel"
     }
   }
 }

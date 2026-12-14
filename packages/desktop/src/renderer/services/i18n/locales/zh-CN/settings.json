@@ -1598,6 +1598,17 @@
       "done": "已完成",
       "failed": "失败",
       "cancelled": "已取消"
+    },
+    "remote": {
+      "title": "执行环境",
+      "local": "本机",
+      "offline": "离线",
+      "hintRemote": "任务会发到 {{name}} 上执行，用的是那台电脑的模型和文件",
+      "taskPlaceholder": "写下要在这台电脑上执行的任务…",
+      "send": "派发",
+      "sent": "已派发",
+      "needPrompt": "先写点任务内容",
+      "cancel": "取消"
     }
   }
 }

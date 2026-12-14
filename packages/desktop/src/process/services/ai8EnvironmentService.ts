@@ -22,7 +22,7 @@ import type { IAi8Overview } from '@/common/adapter/ipcBridge';
 import { getDataPath } from '@process/utils';
 import { AgentHost } from '@process/ai8hub/agentHost';
 import { HubHost } from '@process/ai8hub/hubHost';
-import { HUB_DEFAULT_PORT } from '@/common/ai8hub/protocol';
+import { HUB_DEFAULT_PORT, LOCAL_ENVIRONMENT_ID } from '@/common/ai8hub/protocol';
 import type {
   IAgentView,
   IApprovalRequest,
@@ -54,8 +54,14 @@ interface IBindingsFile {
   bindings: IConversationEnvironmentBinding[];
 }
 
-/** 本地环境（本机）永远存在，id 固定。 */
-export const LOCAL_ENVIRONMENT_ID = 'env_local';
+/**
+ * 本地环境（本机）永远存在，id 固定。
+ *
+ * 真正的定义在 `common/ai8hub/protocol.ts`（渲染层也要用，而 service 里有
+ * node/electron 依赖不能被渲染层 import）。这里重导出一次，保持既有调用点不变；
+ * 两边必须是同一个字面量，所以不要再在这里写一遍字符串。
+ */
+export { LOCAL_ENVIRONMENT_ID };
 
 const MAX_TASKS_KEPT = 100;
 const MAX_EVENTS_PER_TASK = 500;
@@ -323,6 +329,8 @@ class Ai8EnvironmentService {
       status: 'dispatched',
       createdAt: now,
       updatedAt: now,
+      // 记下「在本机哪个对话里点的派发」，聊天窗口靠它把任务认领回去
+      originConversationId: params.originConversationId,
       events: [],
     };
 

@@ -186,6 +186,14 @@ export interface IDispatchTask {
   updatedAt: number;
   /** 执行端在那台机器上创建的对话 id，用来「跳过去看」 */
   conversationId?: string;
+  /**
+   * 发起这次派单的**本机**对话 id。
+   *
+   * 注意和上面的 conversationId 区分：那个是远端机器上新建的对话，
+   * 这个是「我在哪个对话里点了派发」。聊天窗口里的远端任务条靠它把
+   * 任务认领回原来的对话，否则用户一刷新就找不到自己刚派出去的活了。
+   */
+  originConversationId?: string;
   error?: string;
   events: IDispatchEvent[];
 }
@@ -224,4 +232,6 @@ export interface IDispatchParams {
   cwd?: string;
   /** 要求执行端必须具备的技能，缺一个就拒绝派单而不是让它跑到一半失败 */
   requiredSkills?: string[];
+  /** 是「在哪个本机对话里」发起的，聊天窗口靠它把任务认领回来 */
+  originConversationId?: string;
 }
