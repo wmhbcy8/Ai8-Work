@@ -289,20 +289,25 @@ const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conv
       )}
 
       {isRemote && (
-        <div className='flex items-center gap-8px'>
-          <Input
-            value={prompt}
-            onChange={setPrompt}
-            onPressEnter={() => void handleSend()}
-            disabled={sending}
-            placeholder={t('settings.environment.remote.taskPlaceholder', {
-              defaultValue: '写下要在这台电脑上执行的任务…',
-              name: activeEnvironment?.name ?? '',
-            })}
-          />
+        <div className='flex w-full items-center gap-8px'>
+          {/* Arco Input 自带 width:100%，直接放进 flex 行会把按钮挤出弹层边框；
+              必须套一层 min-w-0 flex-1 让它自己收缩。 */}
+          <div className='min-w-0 flex-1'>
+            <Input
+              value={prompt}
+              onChange={setPrompt}
+              onPressEnter={() => void handleSend()}
+              disabled={sending}
+              placeholder={t('settings.environment.remote.taskPlaceholder', {
+                defaultValue: '写下要在这台电脑上执行的任务…',
+                name: activeEnvironment?.name ?? '',
+              })}
+            />
+          </div>
           <Button
             type='primary'
             size='small'
+            className='shrink-0'
             loading={sending}
             icon={<Send theme='outline' size='14' />}
             onClick={() => void handleSend()}
