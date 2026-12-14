@@ -66,6 +66,7 @@ import { useAbortUploadsOnConversationChange } from '@renderer/hooks/file/useAbo
 import UploadProgressBar from '@renderer/components/media/UploadProgressBar';
 import { allSupportedExts } from '@renderer/services/FileService';
 import SpeechInputButton from '@/renderer/components/chat/SpeechInputButton';
+import RemoteEnvironmentButton from '@/renderer/components/chat/RemoteEnvironmentButton';
 import { appendSpeechTranscript } from '@/renderer/hooks/system/useSpeechInput';
 import { createChainedDispatch, useLiveTranscriptInsertion } from '@/renderer/hooks/system/useLiveTranscriptInsertion';
 import { getConversationInputHistory, isCaretOnFirstLine } from '@/renderer/utils/chat/messageHistory';
@@ -1866,6 +1867,8 @@ const SendBox: React.FC<{
   // On mobile compact mode, the parent supplies the action sheet — collapse
   // tools/rightTools into the `+` launcher while keeping voice input accessible.
   const renderedTools = isMobileCompact ? mobilePlusButton : tools;
+  // 执行环境图标：夹在 `+` 与草稿箱之间。非桌面端或没有配对设备时它自己返回 null。
+  const renderedRemoteEnvironment = <RemoteEnvironmentButton conversationId={conversationContext?.conversation_id} />;
   const renderedRightTools = isMobileCompact ? null : rightTools;
   const renderedSpeechButton = (
     <SpeechInputButton onLiveTranscript={handleLiveTranscript} onTranscript={handleSpeechTranscript} />
@@ -2124,6 +2127,7 @@ const SendBox: React.FC<{
             >
               <span className='sendbox-left-tool-group'>
                 {renderedTools}
+                {renderedRemoteEnvironment}
                 {draftActionButton}
               </span>
             </div>
@@ -2229,6 +2233,7 @@ const SendBox: React.FC<{
             >
               <span className='sendbox-left-tool-group'>
                 {renderedTools}
+                {renderedRemoteEnvironment}
                 {draftActionButton}
               </span>
             </div>

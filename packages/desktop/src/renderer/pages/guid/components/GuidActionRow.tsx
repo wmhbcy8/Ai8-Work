@@ -10,6 +10,7 @@ import AgentModeSelector from '@/renderer/components/agent/AgentModeSelector';
 import { DROPDOWN_SEARCH_THRESHOLD } from '@/renderer/components/agent/runtimeSelectorOptions';
 import AionInlineSearchInput from '@/renderer/components/base/AionInlineSearchInput';
 import MobileActionSheet from '@/renderer/components/chat/MobileActionSheet';
+import RemoteEnvironmentButton from '@/renderer/components/chat/RemoteEnvironmentButton';
 import type {
   MobileActionSheetEntry,
   MobileActionSheetOption,
@@ -620,6 +621,8 @@ const GuidActionRow: React.FC<GuidActionRowProps> = ({
             />
           )}
         </div>
+        {/* 执行环境图标：新对话也能选电脑、直接给那台机器派活（没有 conversationId 就不碰对话绑定）。 */}
+        <RemoteEnvironmentButton />
       </div>
       {isMobile && (
         <MobileActionSheet

@@ -1,24 +1,27 @@
 /**
- * 对话里的「执行环境」条 —— 选电脑、派任务、看进度。
+ * 聊天输入框左下角的「执行环境」图标按钮 —— 点开选电脑、派任务、看进度。
  *
- * ## 为什么要有这个组件
+ * ## 为什么是图标 + 弹层
  *
- * 后端把「对话 ↔ 执行环境」的绑定、派单通道、远程审批都做好了，但**没有入口**：
- * v2.1.78 只把设备表放进了设置页，用户在聊天窗口里找不到「发给哪台电脑」。
- * 而这个功能的心智模型就是聊天窗口里的一个下拉（豆包工作、Codex 都是这么放的），
- * 藏到设置里等于没做。
+ * v2.1.78 只把设备表放进了设置页；v2.1.80 在对话顶部加了一条常驻的「执行环境」条，
+ * 但顶部很占地方，而且**新对话页（Guid）根本没有这条**，用户在新对话里没法给
+ * 其它电脑上的 AI8 派活。现在改成 `+` 与草稿箱之间的一个圆图标（和 `+` 同款），
+ * 点开才是原来的面板；对话页和 Guid 页共用同一个入口。
  *
  * ## 几个刻意的取舍
  *
- * 1. **没有配对设备时整条都不渲染**。绝大多数用户只有一台机器，不该被这个功能打扰。
- * 2. 派单用的是**独立的输入框**，不是复用下面的主输入框。因为主输入框有三个平台
+ * 1. **没有配对设备时整个图标都不渲染**。绝大多数用户只有一台机器，不该被这个功能打扰。
+ * 2. 派单用的是弹层里的**独立输入框**，不是复用主输入框。因为主输入框有三个平台
  *    各自的实现（acp / aionrs / gemini），去拦它等于在三处改发送逻辑，
- *    风险远大于收益；而「选电脑 + 写任务 + 派发」放在一条上，用户也不会误解成
+ *    风险远大于收益；而「选电脑 + 写任务 + 派发」放在一起，用户也不会误解成
  *    「这条消息会记进当前对话」。
- * 3. 任务按 `originConversationId` 认领回当前对话 —— 不做全局任务列表，
- *    否则用户切个对话就找不到自己刚派出去的活。
+ * 3. 对话页里任务按 `originConversationId` 认领回当前对话 —— 不做全局任务列表，
+ *    否则用户切个对话就找不到自己刚派出去的活。Guid 页还没有 conversationId，
+ *    就只认领本次在这个弹层里派出去的任务。
+ * 4. 弹层关着且没有配对设备时不轮询；有设备时原来 3 秒的兜底轮询照旧
+ *    （设备掉线是「事件的缺失」，只靠 changed 事件永远收不到）。
  */
-import { Button, Input, Message, Select, Tag } from '@arco-design/web-react';
+import { Button, Input, Message, Popover, Select, Tag, Tooltip } from '@arco-design/web-react';
 import { CloseOne, Computer, LinkCloud, Send } from '@icon-park/react';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,9 +30,11 @@ import type { IApprovalRequest, IDispatchTask, TEnvironmentStatus } from '@/comm
 import { LOCAL_ENVIRONMENT_ID } from '@/common/ai8hub/protocol';
 import { ipcBridge } from '@/common';
 import type { IAi8Overview } from '@/common/adapter/ipcBridge';
+import { iconColors } from '@/renderer/styles/colors';
 
 const POLL_INTERVAL_MS = 3000;
 const MAX_EVENTS_SHOWN = 6;
+const MAX_LOCAL_TASKS = 10;
 
 /** 状态 → Tag 颜色。和设置页保持一致的语气：绿=能用，橙=等确认，红=废了。 */
 const STATUS_COLOR: Record<TEnvironmentStatus, string> = {
@@ -49,20 +54,27 @@ const TASK_STATUS_COLOR: Record<IDispatchTask['status'], string> = {
   cancelled: 'gray',
 };
 
-export interface IRemoteDispatchBarProps {
-  conversationId: string;
+export interface IRemoteEnvironmentButtonProps {
+  /**
+   * 当前对话 id。对话页传 conversation_id；
+   * 新对话页（Guid）还没有对话，不传 —— 此时不读写对话绑定，派出的任务不带归属。
+   */
+  conversationId?: string;
 }
 
-const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }) => {
+const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conversationId }) => {
   const { t } = useTranslation();
   const isDesktop = Boolean(window.electronAPI);
 
+  const [visible, setVisible] = useState(false);
   const [overview, setOverview] = useState<IAi8Overview | null>(null);
   const [approvals, setApprovals] = useState<IApprovalRequest[]>([]);
   const [environmentId, setEnvironmentId] = useState<string>(LOCAL_ENVIRONMENT_ID);
   const [prompt, setPrompt] = useState('');
   const [sending, setSending] = useState(false);
   const [deciding, setDeciding] = useState<string | null>(null);
+  // Guid 页没有 conversationId，只能记住本次在这个弹层里派出去的任务
+  const [localTaskIds, setLocalTaskIds] = useState<string[]>([]);
 
   const refresh = useCallback(async () => {
     if (!isDesktop) return;
@@ -74,7 +86,7 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
       setOverview(next ?? null);
       setApprovals(pending ?? []);
     } catch (error) {
-      // 这条是 3 秒一次的高频轮询，失败时只记日志，绝不弹窗 ——
+      // 这是高频轮询，失败时只记日志，绝不弹窗 ——
       // 否则一台设备掉线就能把聊天界面刷成一片红。
       console.warn('[ai8] 读取执行环境状态失败', error);
     }
@@ -86,15 +98,32 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
     const unsubscribe = ipcBridge.ai8Environment.changed.on(() => {
       void refresh();
     });
-    // 兜底轮询：设备掉线是「事件的缺失」，只靠事件永远收不到。
+    return () => {
+      unsubscribe?.();
+    };
+  }, [isDesktop, refresh]);
+
+  /** 只列「设备」类环境。本机单独作为一个选项，云端沙箱还没做，不占位置。 */
+  const deviceEnvironments = useMemo(
+    () => (overview?.environments ?? []).filter((item) => item.kind === 'device'),
+    [overview]
+  );
+
+  // 兜底轮询：有配对设备（要显示状态）或弹层正开着时才跑；一台设备都没有就别空转。
+  useEffect(() => {
+    if (!isDesktop) return;
+    if (!visible && deviceEnvironments.length === 0) return;
     const timer = setInterval(() => {
       void refresh();
     }, POLL_INTERVAL_MS);
-    return () => {
-      unsubscribe?.();
-      clearInterval(timer);
-    };
-  }, [isDesktop, refresh]);
+    return () => clearInterval(timer);
+  }, [isDesktop, refresh, visible, deviceEnvironments.length]);
+
+  // 每次点开都拉一次最新状态，别让用户盯着三秒前的数据
+  useEffect(() => {
+    if (!isDesktop || !visible) return;
+    void refresh();
+  }, [isDesktop, refresh, visible]);
 
   // 恢复这个对话上次选的执行环境
   useEffect(() => {
@@ -113,12 +142,6 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
     };
   }, [conversationId, isDesktop]);
 
-  /** 只列「设备」类环境。本机单独作为一个选项，云端沙箱还没做，不占位置。 */
-  const deviceEnvironments = useMemo(
-    () => (overview?.environments ?? []).filter((item) => item.kind === 'device'),
-    [overview]
-  );
-
   const activeEnvironment = useMemo(
     () => deviceEnvironments.find((item) => item.id === environmentId),
     [deviceEnvironments, environmentId]
@@ -126,11 +149,14 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
 
   const isRemote = environmentId !== LOCAL_ENVIRONMENT_ID;
 
-  /** 当前对话派出去的任务，最新的在最前面 */
+  /** 当前对话派出去的任务，最新的在最前面；Guid 页按本次派发的 id 认领 */
   const myTasks = useMemo(() => {
     const all = overview?.tasks ?? [];
-    return all.filter((task) => task.originConversationId === conversationId).sort((a, b) => b.createdAt - a.createdAt);
-  }, [overview, conversationId]);
+    const claimed = conversationId
+      ? all.filter((task) => task.originConversationId === conversationId)
+      : all.filter((task) => localTaskIds.includes(task.taskId));
+    return claimed.toSorted((a, b) => b.createdAt - a.createdAt);
+  }, [overview, conversationId, localTaskIds]);
 
   const latestTask = myTasks[0];
   const latestApprovals = useMemo(
@@ -141,6 +167,7 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
   const handleChangeEnvironment = useCallback(
     (value: string) => {
       setEnvironmentId(value);
+      // 新对话还没有 conversationId，选中的环境只在本弹层里生效
       if (!conversationId) return;
       const action =
         value === LOCAL_ENVIRONMENT_ID
@@ -171,6 +198,10 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
         return;
       }
       setPrompt('');
+      if (!conversationId && result?.task?.taskId) {
+        const taskId = result.task.taskId;
+        setLocalTaskIds((current) => [taskId, ...current.filter((id) => id !== taskId)].slice(0, MAX_LOCAL_TASKS));
+      }
       Message.success(t('settings.environment.remote.sent', { defaultValue: '已派发' }));
       await refresh();
     } catch (error) {
@@ -205,8 +236,11 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
     [refresh]
   );
 
-  // 没有任何配对设备 → 整条不渲染，别打扰只有一台机器的用户
+  // 没有任何配对设备 → 整个图标不渲染，别打扰只有一台机器的用户
   if (!isDesktop || deviceEnvironments.length === 0) return null;
+
+  const title = t('settings.environment.remote.title', { defaultValue: '执行环境' });
+  const tooltip = activeEnvironment ? `${title} · ${activeEnvironment.name}` : title;
 
   const options = [
     { label: t('settings.environment.remote.local', { defaultValue: '本机' }), value: LOCAL_ENVIRONMENT_ID },
@@ -219,12 +253,12 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
     })),
   ];
 
-  return (
-    <div className='shrink-0 border-b border-[var(--bg-3)] bg-[var(--bg-2)] px-16px py-8px'>
+  const panel = (
+    <div className='flex w-360px max-w-[80vw] flex-col gap-8px'>
       <div className='flex flex-wrap items-center gap-8px'>
         <span className='flex items-center gap-4px text-12px text-t-secondary'>
           <Computer theme='outline' size='14' />
-          {t('settings.environment.remote.title', { defaultValue: '执行环境' })}
+          {title}
         </span>
         <Select
           size='small'
@@ -240,19 +274,20 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
             })}
           </Tag>
         )}
-        {isRemote && (
-          <span className='flex items-center gap-4px text-12px text-t-tertiary'>
-            <LinkCloud theme='outline' size='14' />
-            {t('settings.environment.remote.hintRemote', {
-              defaultValue: '任务会发到这台电脑上执行，用的是它的模型和文件',
-              name: activeEnvironment?.name ?? '',
-            })}
-          </span>
-        )}
       </div>
 
       {isRemote && (
-        <div className='mt-8px flex items-center gap-8px'>
+        <span className='flex items-start gap-4px text-12px text-t-tertiary'>
+          <LinkCloud theme='outline' size='14' className='mt-2px shrink-0' />
+          {t('settings.environment.remote.hintRemote', {
+            defaultValue: '任务会发到这台电脑上执行，用的是它的模型和文件',
+            name: activeEnvironment?.name ?? '',
+          })}
+        </span>
+      )}
+
+      {isRemote && (
+        <div className='flex items-center gap-8px'>
           <Input
             value={prompt}
             onChange={setPrompt}
@@ -276,14 +311,14 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
       )}
 
       {isRemote && latestTask && (
-        <div className='mt-8px rounded-4px bg-[var(--bg-1)] p-8px text-12px'>
+        <div className='rounded-4px bg-[var(--bg-1)] p-8px text-12px'>
           <div className='flex flex-wrap items-center gap-8px'>
             <Tag size='small' color={TASK_STATUS_COLOR[latestTask.status]}>
               {t(`settings.environment.taskStatus.${latestTask.status}`, {
                 defaultValue: latestTask.status,
               })}
             </Tag>
-            <span className='text-t-secondary'>{latestTask.prompt.slice(0, 80)}</span>
+            <span className='min-w-0 flex-1 truncate text-t-secondary'>{latestTask.prompt.slice(0, 80)}</span>
             {(latestTask.status === 'queued' ||
               latestTask.status === 'dispatched' ||
               latestTask.status === 'running' ||
@@ -330,6 +365,36 @@ const RemoteDispatchBar: React.FC<IRemoteDispatchBarProps> = ({ conversationId }
       )}
     </div>
   );
+
+  return (
+    <Popover
+      trigger='click'
+      position='top'
+      popupVisible={visible}
+      onVisibleChange={setVisible}
+      content={panel}
+      className='ai8-remote-env-popover'
+    >
+      <span className='relative inline-flex'>
+        <Tooltip content={tooltip} mini>
+          <Button
+            type='secondary'
+            shape='circle'
+            aria-label={tooltip}
+            data-testid='ai8-remote-environment-btn'
+            icon={<Computer theme='outline' size='14' strokeWidth={2} fill={iconColors.primary} />}
+          />
+        </Tooltip>
+        {isRemote && (
+          <span
+            aria-hidden='true'
+            className='pointer-events-none absolute right-1px top-1px h-6px w-6px rounded-full'
+            style={{ background: 'var(--color-success)' }}
+          />
+        )}
+      </span>
+    </Popover>
+  );
 };
 
-export default RemoteDispatchBar;
+export default RemoteEnvironmentButton;
