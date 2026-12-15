@@ -255,8 +255,11 @@ const RemoteEnvironmentButton: React.FC<IRemoteEnvironmentButtonProps> = ({ conv
     })),
   ];
 
+  // 注意：Arco Popover 外层自带 max-width:350px（内层可用宽度只有 316px），
+  // 这里绝对不能写死宽度（之前写 w-360px 直接把内容撑出白色背景框，派发按钮就跑到边框外了）。
+  // 用 w-full 填满弹层给的内容区，所有子行都靠 flex 自己收缩。
   const panel = (
-    <div className='flex w-360px max-w-[80vw] flex-col gap-8px'>
+    <div className='flex w-full min-w-280px flex-col gap-8px'>
       <div className='flex flex-wrap items-center gap-8px'>
         <span className='flex items-center gap-4px text-12px text-t-secondary'>
           <Computer theme='outline' size='14' />
